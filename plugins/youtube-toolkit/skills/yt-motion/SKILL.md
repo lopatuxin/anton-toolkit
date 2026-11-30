@@ -154,3 +154,5 @@ Workflow({
 - `check` and `snapshot` fail with "Navigation timeout" when GSAP loads slowly from the CDN: `check --timeout 30000`, and re-run a snapshot.
 - A scene's timing lives in its CUES line and root `data-duration`; anything placed at a literal second will not follow the voice. The checker flags it — do not wave it through.
 - Plan the right source before dispatch: code for diagrams/overlays, image generation for illustrations, Blender or a suitable deterministic 3D runtime for geometry, screencasts for editor actions. List the asset and its role in the plan; workers compose supplied material instead of replacing it with easier but less faithful drawings.
+- Match the episode's visual world from inspected references instead of generic dark HTML boxes or corner badges; inspect generated illustrations for anatomy/props and crop UI trials to the HUD strip before composing.
+- When assembling a full video driven by one shared `timeline.json`, a single deterministic HyperFrames film composition may replace per-scene folders so voice re-splices and film-wide audio sync stay unified; keep per-scene folders when delivering standalone motion clips.
