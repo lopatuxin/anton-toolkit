@@ -1,0 +1,9 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "blender-modeling",
+  "version": "0.2.3-antigravity.h0731f6e5268c",
+  "description": "Builds game-ready 3D models in Blender from reference images, split into parts that builder agents work out in parallel to measured gates, with a fresh-eyes reviewer against the reference, and bakes layered materials checked against the reference",
+  "author": {
+    "name": "Anton"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "vibe-coding-course",
+  "version": "0.1.2-antigravity.h11d6b20cdade",
+  "description": "Helps the teacher run a vibe-coding course: an interview-driven roadmap builder and a beginner-friendly per-lesson writer that save Russian Markdown files into the Obsidian vault's Курс/ folder",
+  "author": {
+    "name": "Anton"
+  }
+}

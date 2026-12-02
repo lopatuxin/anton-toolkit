@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "youtube": {
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/s",
+        "/c",
+        "npx",
+        "-y",
+        "youtube-data-mcp-server"
+      ],
+      "env": {
+        "YOUTUBE_TRANSCRIPT_LANG": "ru"
+      }
+    }
+  }
+}
