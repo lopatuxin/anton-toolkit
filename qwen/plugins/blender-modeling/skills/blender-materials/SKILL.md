@@ -1,6 +1,6 @@
 ---
 name: blender-materials
-description: "Makes or fixes the materials of a Blender model for a game: layered materials from library photo textures with a tone per piece, dirt, shade under overhangs and occlusion, measured against the reference image and baked into one texture set the game can read, by the material-artist agent in a Blender without a window; the owner sees the baked result in the live Blender. Use when a model's form is done and its materials are to be made, or when the owner finds the materials poor. Not for modelling (blender-modeling) or texturing for a renderer other than the game. Runs in the main conversation. Use when: \"сделай материалы\", \"материалы ужасные\", \"поправь материалы\", \"текстуры для модели\", \"/blender-materials\""
+description: "Makes or fixes the materials of any Blender model or skinned garment for a game: layered materials from library photo textures with a tone per piece, dirt, shade under overhangs and occlusion, measured against the reference image and baked into one texture set the game can read, by the material-artist agent in a Blender without a window; the owner sees the baked result in the live Blender. Use whenever a model's or outfit's form is done and its materials are to be made, or when the owner finds the materials poor. Not for modelling (blender-modeling) or texturing for a renderer other than the game. Runs in the main conversation. Use when: \"сделай материалы\", \"материалы ужасные\", \"поправь материалы\", \"текстуры для модели\", \"/blender-materials\""
 ---
 
 <!-- Generated from plugins/blender-modeling/skills/blender-materials/SKILL.md; edit that source, then run npm run build. -->
@@ -25,7 +25,10 @@ its reasons are in `PLUGIN_ROOT/references/materials.md`; read it, and
   and shading in vertex colours, or one baked atlas. Use the project's method; this skill's atlas
   bake is for projects that have none. An atlas that cannot stay sharp up close (below about 500
   texels per metre) is reported to the owner with its numbers, not shipped: on the port the bake
-  gave 21 px/m and the owner rejected every surface as blurred.
+  gave 21 px/m and the owner rejected every surface as blurred. The same bar (layered textures,
+  readable weave/grain in both baked albedo and normal maps, >= 500 px/m sharpness, close-up check
+  against the reference) holds for custom-scripted or rigged garments that cannot use `calib.blend`
+  directly — never improvise a flat single-tint shader when skipping the static runner.
 - **The asset folder** has `dims.py` with SCENE, CAMERA (the game camera) and LIGHT (the game's
   own light, read off the project's engine: parts.md has the Transport company values) and an
   up-to-date `work/calib.blend` with the assembled model and the reference views; a view that is

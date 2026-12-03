@@ -1,6 +1,6 @@
 ---
 name: blender-modeling
-description: 'Builds and corrects 3D models in Blender — buildings, vehicles, props, furniture, machines, plants, game assets — from reference images: the main session sets the reference, brief and blockout in the live Blender, then splits the model into parts that builder agents work out in parallel to measured gates (real size, silhouette overlap, mesh checks, joints), with a fresh-eyes reviewer against the reference before the owner sees it. Use for any request to model, rebuild or fix something in Blender. Not for FreeCAD parts (freecad-design) or for rigging and animation only. Runs in the main conversation. Use when: "сделай модель", "смоделируй в блендере", "собери в blender", "поправь модель", "/blender-modeling"'
+description: 'Builds and corrects 3D models in Blender — buildings, vehicles, props, clothing, armor, furniture, machines, plants, game assets — from reference images: the main session sets the reference, brief and blockout in the live Blender, then splits the model into parts that builder agents work out in parallel to measured gates (real size, silhouette overlap, mesh checks, joints), with a fresh-eyes reviewer against the reference before the owner sees it. Use for any request to model, rebuild or fix something in Blender. Not for FreeCAD parts (freecad-design) or for rigging and animation only. Runs in the main conversation. Use when: "сделай модель", "смоделируй в блендере", "собери в blender", "поправь модель", "/blender-modeling"'
 ---
 
 <!-- Generated from plugins/blender-modeling/skills/blender-modeling/SKILL.md; edit that source, then run npm run build. -->
@@ -215,11 +215,14 @@ Geometry finish (bevels, shading) is the builders'. First the mesh gate on the w
 `whole_gates` with the budget — fail on floating pieces, anything below the ground, edges shared
 by three faces, flipped faces, over budget; read every warning.
 
-Materials are made for the whole asset at once, so the parts share one palette, by the
-`blender-materials` skill: layered role materials from library photo textures, a tone per piece,
-measured against the reference and baked into the texture set the game reads. The parts' `M(role)`
-names are its roles. A uniform tint of one texture over every part is the known failure — the
-owner rejected it on the mill.
+Materials are always made through the `blender-materials` skill — never improvised inside a
+modelling script without first loading `blender-materials` and `PLUGIN_ROOT/references/materials.md`,
+even for rigged clothing or custom-scripted assets. Build layered role materials for the whole
+asset at once from library photo textures with per-piece tone, creases and wear, at least 500
+texels per metre baked sharpness, checked on the baked maps and close-up beauty renders against
+the reference. The parts' `M(role)` names are its roles. Correct: finish geometry, load
+`blender-materials`, bake and inspect both albedo and normal maps before showing the owner.
+Incorrect: write a quick single-tint shader in the geometry script and ship a smooth blurred bake.
 
 ## Phase 5 — export and what shipped
 
