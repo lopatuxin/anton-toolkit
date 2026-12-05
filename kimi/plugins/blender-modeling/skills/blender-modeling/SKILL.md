@@ -48,11 +48,12 @@ runner), `PLUGIN_ROOT/references/live-blender.md` (live-Blender traps);
   `<asset>.py` (setup, blockout, assembly, export), `dims.py` (shared numbers and the parts) and
   one `parts/<id>.py` per part. Layout and contracts are in parts.md. Asset scripts never name the
   plugin folder: the caller loads the helpers first.
-- **The project's rules come first.** Before the first model in a project, read its model
-  conventions: the README or helper module next to its existing model scripts, its CLAUDE.md and
-  rules, its memory notes about models. Axes, origin, units, export format and exporter,
-  vertex-colour or baked shading, material libraries, the game camera and on-screen scale — the
-  project decides all of these. Use its own exporter and helpers where they exist.
+- **The project's technical conventions come first.** Before the first model in a project, read its
+  model conventions: the README next to existing model scripts, its CLAUDE.md and rules, its memory
+  notes about models. Axes, origin, units, export format, engine image/triangle caps, game camera
+  and light come from the project. Material authoring still always runs through the
+  `blender-materials` skill and `blender-material-artist` — never bypass them for a legacy
+  single-texture helper script.
 - **The live Blender is where the owner looks**: setup, blockout and every assembly run there
   through MCP, in the asset's own scene. Builder agents never touch it — they work in Blender
   without a window on `work/calib.blend`. On this machine the owner asked (2026-10-22) for model
@@ -217,21 +218,30 @@ Geometry finish (bevels, shading) is the builders'. First the mesh gate on the w
 `whole_gates` with the budget — fail on floating pieces, anything below the ground, edges shared
 by three faces, flipped faces, over budget; read every warning.
 
-Materials are always made through the `blender-materials` skill — never improvised inside a
-modelling script without first loading `blender-materials` and `PLUGIN_ROOT/references/materials.md`,
-even for rigged clothing or custom-scripted assets. Build layered role materials for the whole
-asset at once from library photo textures with per-piece tone, creases and wear, at least 500
-texels per metre baked sharpness, checked on the baked maps and close-up beauty renders against
-the reference. The parts' `M(role)` names are its roles. Correct: finish geometry, load
-`blender-materials`, bake and inspect both albedo and normal maps before showing the owner.
-Incorrect: write a quick single-tint shader in the geometry script and ship a smooth blurred bake.
+Materials are always made through the `blender-materials` skill and its `blender-material-artist`
+agent — never improvised inside a modelling script and never bypassed with an older flat
+single-texture helper script, even for props, rigged clothing, or projects that have legacy
+surfacing scripts. Before dispatching the material artist, evaluate existing textures critically
+against the asset's style and reference: generate dedicated seamless flat-lit base textures when
+existing ones are too clean, generic, or out of style. Build rich multi-layer Blender node
+materials (preserved colour variety, per-piece tone and warmth, edge wear, crevice grime, moss,
+roughness breakup, normal/bump relief) and bake Color + Tangent Normal + ORM at >= 500 texels per
+metre (splitting into 2–4 baked 2K sets on larger structures within the engine's image cap).
+The parts' `M(role)` names are the roles.
+Correct: finish geometry, load `blender-materials`, evaluate/generate fitting base textures,
+dispatch `blender-material-artist`, and inspect close-up beauty renders plus baked albedo, normal,
+and ORM maps before showing the owner.
+Incorrect: write a surfacing script directly in the main session using one tiled library photo and
+vertex colours, skipping `blender-materials` and Blender shader-node baking.
 
 ## Phase 5 — export and what shipped
 
-Export the baked copy through the project's exporter (or `export_glb` with `vertex_color="NONE"`),
+Export the baked copy through `export_glb` with `vertex_color="NONE"` (or the project's exporter),
 then `glb_report` on the file: size matches the brief, the lowest point is on the ground,
-triangles within budget, one baked material and vertex attributes as the project expects. A
-number that differs from the master is an export bug, not a rounding issue.
+triangles within budget, every baked material carries `baseColorTexture`, `normalTexture`,
+`metallicRoughnessTexture`, and `occlusionTexture`, within the engine's image cap, and `TEXCOORD_0`
+with no unintended `COLOR_0`. A number that differs from the master is an export bug, not a
+rounding issue.
 
 ## Reviewer on the finished model
 

@@ -101,6 +101,7 @@ def lib_maps(folder):
             "ao": find("_ao", "ambientocclusion", "-ao", "occlusion"),
             "rough": find("rough"),
             "metal": find("metal"),
+            "height": find("height", "disp", "bump"),
             "normal": find("normalgl", "nor_gl", "normal_gl", "_nor", "normal", avoid=("normaldx", "nor_dx", "_dx", "directx"))}
 
 

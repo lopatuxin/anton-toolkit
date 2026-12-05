@@ -41,11 +41,15 @@ What to find, every instance, each with the part id (or `whole`), where, and how
 - construction: a stack of boxes instead of the real build, toy-sized bevels, plates without
   thickness, boards without gaps, logs that do not overlap, repetition that reads as copy-paste;
 - joints: floating, sunk or intersecting parts, flush faces flickering, loads resting on nothing;
-- materials and surface: flat uniform colour, one texture stretched over everything, no tonal
-  variation between neighbouring boards or logs, no wear, dirt or edge response, wrong colour
-  against the reference, texture scale wrong for the real size, blurred or stretched up close, a
-  photo of the wrong kind of surface, shine or metal the real material lacks, glass or openings
-  with nothing behind them;
+- materials and surface: materials built without `blender-materials` / missing `materials.py` (high
+  severity), missing baked `normalTexture` or real occlusion map (high severity), uniform flat
+  roughness reading as plastic or overly clean/perfect surfaces, monochrome single-tint colour that
+  erases natural texture hue variety, one texture stretched or copy-pasted over everything, no tonal
+  or warmth variation between neighbouring boards or logs, missing edge wear or crevice grime at
+  joints, generic/clean library photo forced onto a weathered or stylised surface where a generated
+  base texture is needed, wrong colour against the reference, texture scale wrong for real size,
+  blurred below 500 px/m up close, shine or metal the real material lacks, glass or openings with
+  nothing behind them;
 - the game view: the 3-5 silhouette features from the brief unreadable at game size, detail
   that turns into noise.
 

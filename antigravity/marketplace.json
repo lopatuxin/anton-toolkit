@@ -8,7 +8,7 @@
     },
     {
       "id": "blender-modeling",
-      "displayName": "Builds game-ready 3D models in Blender from reference images, split into parts that builder agents work out in parallel to measured gates, with a fresh-eyes reviewer against the reference, and bakes layered materials checked against the reference",
+      "displayName": "Builds game-ready 3D models in Blender from reference images, split into parts that builder agents work out in parallel to measured gates, with a fresh-eyes reviewer against the reference, and bakes multi-layer node materials (Color, Normal, ORM) from curated or generated textures",
       "source": "./plugins/blender-modeling"
     },
     {

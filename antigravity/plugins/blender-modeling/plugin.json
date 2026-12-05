@@ -1,8 +1,8 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "blender-modeling",
-  "version": "0.2.4-antigravity.h653093f2e996",
-  "description": "Builds game-ready 3D models in Blender from reference images, split into parts that builder agents work out in parallel to measured gates, with a fresh-eyes reviewer against the reference, and bakes layered materials checked against the reference",
+  "version": "0.3.0-antigravity.h28fa9b28a8e2",
+  "description": "Builds game-ready 3D models in Blender from reference images, split into parts that builder agents work out in parallel to measured gates, with a fresh-eyes reviewer against the reference, and bakes multi-layer node materials (Color, Normal, ORM) from curated or generated textures",
   "author": {
     "name": "Anton"
   }
