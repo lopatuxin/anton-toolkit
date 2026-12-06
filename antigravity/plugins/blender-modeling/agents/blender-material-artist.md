@@ -17,7 +17,7 @@ inheritMcp: true
 
 ## Antigravity runtime
 
-In Antigravity, keep local quick checks on this machine, but offload heavy multi-set Cycles bakes and Cycles renders to Google Colab via the `colab` MCP following `$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md` (A100/H100 GPU with OptiX/CUDA; patch the Colab copy of `bm_mat.py` from `CPU` to `GPU`, transfer via Google Drive, and inspect the returned maps/renders locally).
+In Antigravity, NEVER run full/final Cycles baking locally on this PC and NEVER call the `colab` MCP from this subagent — the main session owns Google Colab. `bm_mat.py` blocks non-draft local Cycles bakes (`LOCAL_FINAL_BAKE_BLOCKED = True`): iterate locally only with `draft: True` (`<= 512 px`, `4` samples), then run `BM_BAKE_MODE=prepare` to write `<SCENE>_colab_ready.blend` and `colab_bake_job.json` (or a packed `.blend` + standalone bake script for custom foliage/atlas bakes) and return those paths so the main session bakes on Colab GPU via `$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md`. After the main session downloads baked files back to `<out>`, run `BM_BAKE_MODE=finalize` locally for EEVEE beauty renders and GLB export.
 Return one complete, self-contained result to the caller.
 
 # Material artist
@@ -61,9 +61,13 @@ image. The helpers are documented in `PLUGIN_ROOT/scripts/bm_mat.py`.
      `groups="auto"` (or explicit groups within the project's per-GLB image cap).
    - When tuning new roles or uncertain palettes, set `"draft": True` first (`512 px`, `4` samples,
      skips GLB export) so each check runs in seconds; once `material_gates` and `beauty_3q` /
-     `beauty_game` look right, switch `"draft": False` and run **one** clean final bake. When all
-     roles come from already-approved project presets, you can run the final bake directly in one
-     pass.
+     `beauty_game` look right, run the final bake (or `BM_BAKE_MODE=prepare` when remote Colab
+     baking is enforced — see runtime notes below). When remote baking is active, `bake_asset`
+     blocks non-draft local Cycles bakes by design: run `BM_BAKE_MODE=prepare` to save the packed
+     `<SCENE>_colab_ready.blend` + `colab_bake_job.json` for the main session to bake on Colab GPU,
+     and after textures return run `BM_BAKE_MODE=finalize` locally for EEVEE renders and GLB export.
+     Never bypass the local guard with custom `bpy.ops.object.bake` loops above `512 px` / `4` samples;
+     for custom atlas/foliage bakes, package a packed `.blend` + standalone Colab script instead.
 4. **Verify numbers and visuals.** Read `result.json` (`gates`, `bake`, `glb`, `warn`) and inspect
    `beauty_3q.png`, `beauty_back.png`, `beauty_game.png`, `beauty_closeup.png`, `game_enlarged.png`,
    `matcompare_<view>.png`, and the baked `*_color.png`, `*_normal.png`, `*_orm.png` maps next to

@@ -17,7 +17,7 @@ test('all eight Antigravity plugins contain native skills, agents, glob rules, h
   const catalog = JSON.parse(output.get('antigravity/marketplace.json'));
   assert.equal(catalog.version, '1');
   assert.equal(catalog.plugins.length, 8);
-  assert.equal([...output.keys()].filter(path => /antigravity\/plugins\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(path)).length, 45);
+  assert.equal([...output.keys()].filter(path => /antigravity\/plugins\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(path)).length, 46);
   assert.equal([...output.keys()].filter(path => /antigravity\/plugins\/[^/]+\/agents\/[^/]+\.md$/.test(path)).length, 17);
   assert.equal([...output.keys()].filter(path => /antigravity\/plugins\/[^/]+\/rules\/[^/]+\.md$/.test(path)).length, 6);
 
@@ -49,6 +49,28 @@ test('all eight Antigravity plugins contain native skills, agents, glob rules, h
 
   const devops = output.get('antigravity/plugins/anton-toolkit/agents/devops.md');
   assert.match(devops, /BypassSandbox: true/);
+
+  const colabRender = output.get('antigravity/plugins/anton-toolkit/skills/colab-render/SKILL.md');
+  assert.ok(colabRender);
+  assert.match(colabRender, /open_colab_browser_connection/);
+  assert.match(colabRender, /OPTIX/);
+  assert.match(colabRender, /h264_nvenc/);
+
+  const materialArtist = output.get('antigravity/plugins/blender-modeling/agents/blender-material-artist.md');
+  assert.match(materialArtist, /colab-render/);
+  assert.match(materialArtist, /BM_BAKE_MODE=prepare/);
+  assert.match(materialArtist, /BM_BAKE_MODE=finalize/);
+  const antigravityBmMat = output.get('antigravity/plugins/blender-modeling/scripts/bm_mat.py');
+  assert.match(antigravityBmMat, /LOCAL_FINAL_BAKE_BLOCKED = True/);
+  assert.ok(output.get('antigravity/plugins/blender-modeling/scripts/colab_bake.py'));
+  for (const path of [
+    'antigravity/plugins/blender-modeling/skills/blender-modeling/SKILL.md',
+    'antigravity/plugins/blender-modeling/skills/blender-materials/SKILL.md',
+    'antigravity/plugins/youtube-toolkit/skills/yt-montage/SKILL.md',
+    'antigravity/plugins/youtube-toolkit/skills/yt-motion/SKILL.md'
+  ]) {
+    assert.match(output.get(path), /colab-render/, `Missing colab-render note in ${path}`);
+  }
 
   const taskBuild = output.get('antigravity/plugins/anton-toolkit/skills/task-build/SKILL.md');
   assert.doesNotMatch(taskBuild, /Read PLUGIN_ROOT\/antigravity-runtime\.md/);

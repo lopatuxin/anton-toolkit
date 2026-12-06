@@ -52,9 +52,13 @@ image. The helpers are documented in `${CLAUDE_PLUGIN_ROOT}/scripts/bm_mat.py`.
      `groups="auto"` (or explicit groups within the project's per-GLB image cap).
    - When tuning new roles or uncertain palettes, set `"draft": True` first (`512 px`, `4` samples,
      skips GLB export) so each check runs in seconds; once `material_gates` and `beauty_3q` /
-     `beauty_game` look right, switch `"draft": False` and run **one** clean final bake. When all
-     roles come from already-approved project presets, you can run the final bake directly in one
-     pass.
+     `beauty_game` look right, run the final bake (or `BM_BAKE_MODE=prepare` when remote Colab
+     baking is enforced — see runtime notes below). When remote baking is active, `bake_asset`
+     blocks non-draft local Cycles bakes by design: run `BM_BAKE_MODE=prepare` to save the packed
+     `<SCENE>_colab_ready.blend` + `colab_bake_job.json` for the main session to bake on Colab GPU,
+     and after textures return run `BM_BAKE_MODE=finalize` locally for EEVEE renders and GLB export.
+     Never bypass the local guard with custom `bpy.ops.object.bake` loops above `512 px` / `4` samples;
+     for custom atlas/foliage bakes, package a packed `.blend` + standalone Colab script instead.
 4. **Verify numbers and visuals.** Read `result.json` (`gates`, `bake`, `glb`, `warn`) and inspect
    `beauty_3q.png`, `beauty_back.png`, `beauty_game.png`, `beauty_closeup.png`, `game_enlarged.png`,
    `matcompare_<view>.png`, and the baked `*_color.png`, `*_normal.png`, `*_orm.png` maps next to

@@ -654,6 +654,111 @@ def _configure_cycles_device(cs, device="auto"):
     return 'CPU'
 
 
+# Flipped to True in Antigravity packages by scripts/build-antigravity.mjs (or set BM_REQUIRE_REMOTE_BAKE=1).
+LOCAL_FINAL_BAKE_BLOCKED = True
+
+
+def is_colab_env():
+    """Return True when running inside a remote Google Colab Linux runtime."""
+    return (
+        os.path.exists("/content")
+        or bool(os.environ.get("COLAB_GPU"))
+        or bool(os.environ.get("COLAB_RELEASE_TAG"))
+    )
+
+
+def check_local_bake_guard(draft=False, max_size=None):
+    """Block full/final local Cycles baking when remote Colab baking is enforced.
+    Allows: Google Colab runtimes, explicit owner opt-in (BM_ALLOW_LOCAL_BAKE=1), and
+    lightweight local drafts (draft=True, <= 512 px / 4 samples)."""
+    if is_colab_env() or os.environ.get("BM_ALLOW_LOCAL_BAKE") == "1":
+        return
+    if draft:
+        if max_size is not None and int(max_size) > 512:
+            raise RuntimeError(
+                f"Local draft bake size {max_size} exceeds 512 px cap. Keep local drafts <= 512 px "
+                "and offload final baking to Google Colab via colab_bake.py."
+            )
+        return
+    require_remote = LOCAL_FINAL_BAKE_BLOCKED or os.environ.get("BM_REQUIRE_REMOTE_BAKE") == "1"
+    if require_remote and os.name == "nt":
+        raise RuntimeError(
+            "Local final Cycles baking is blocked on this PC (only draft=True <=512px/4-sample checks "
+            "may run locally). Run with BM_BAKE_MODE=prepare (or BAKE['mode']='prepare') to save a "
+            "packed *_colab_ready.blend locally, offload baking to Google Colab using scripts/colab_bake.py "
+            "and the colab-render skill, then run BM_BAKE_MODE=finalize locally. Set BM_ALLOW_LOCAL_BAKE=1 "
+            "only if the owner explicitly requests a local bake."
+        )
+
+
+def prepare_colab_bake(sc, names, out_dir, name, bake_cfg=None, camera=None, light=None):
+    """Pack all external textures and save `<name>_colab_ready.blend` plus `colab_bake_job.json`
+    so the main session can offload final Cycles baking to Google Colab GPU with zero local baking."""
+    import json as _json
+    os.makedirs(out_dir, exist_ok=True)
+    try:
+        bpy.ops.file.pack_all()
+    except Exception:
+        pass
+    blend_path = os.path.join(out_dir, f"{name}_colab_ready.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path, copy=True, check_existing=False)
+    cfg = dict(bake_cfg or {})
+    cfg["draft"] = False
+    cfg["device"] = "GPU"
+    cfg.pop("mode", None)
+    job = {
+        "scene": sc.name,
+        "name": name,
+        "names": list(names),
+        "blend": os.path.basename(blend_path),
+        "bake": cfg,
+        "camera": dict(camera or {}),
+        "light": dict(light) if isinstance(light, dict) else None,
+    }
+    job_path = os.path.join(out_dir, "colab_bake_job.json")
+    with open(job_path, "w", encoding="utf-8") as f:
+        _json.dump(job, f, indent=2)
+    return {
+        "mode": "prepare",
+        "colab_ready_blend": blend_path,
+        "job_json": job_path,
+        "scene": sc.name,
+        "names": list(names),
+        "bake": cfg,
+    }
+
+
+def load_baked_for_finalize(sc, out_dir, name):
+    """Load `<name>_baked` object from `<out_dir>/<name>_baked.blend` (produced by Colab GPU bake)
+    into `<SCENE>_BAKE` collection and repair relative image paths in `<out_dir>`."""
+    blend_path = os.path.join(out_dir, f"{name}_baked.blend")
+    if not os.path.exists(blend_path):
+        raise FileNotFoundError(
+            f"Missing baked blend for finalize mode: {blend_path}. Download <SCENE>_baked.blend and "
+            "baked PNG maps from Google Colab into out_dir first."
+        )
+    col = coll(sc, "BAKE")
+    clear(col)
+    obj_name = f"{name}_baked"
+    with bpy.data.libraries.load(blend_path, link=False) as (src, dst):
+        if obj_name not in src.objects:
+            raise ValueError(f"{blend_path} has no object {obj_name!r}")
+        dst.objects = [obj_name]
+    obj = dst.objects[0]
+    col.objects.link(obj)
+    for m in obj.data.materials:
+        if m is None or not m.use_nodes:
+            continue
+        for node in m.node_tree.nodes:
+            if node.bl_idname == "ShaderNodeTexImage" and node.image is not None:
+                img = node.image
+                cand = os.path.join(out_dir, os.path.basename(bpy.path.abspath(img.filepath)))
+                if os.path.exists(cand):
+                    img.filepath = cand
+                    img.reload()
+    return obj
+
+
 # BAKE
 
 def _uv_stats(me, layer, face_indices=None):
@@ -830,6 +935,7 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
     `device="auto"` uses Cycles GPU when available with automatic CPU fallback."""
     if not bpy.app.background:
         raise RuntimeError("bake_asset runs in a Blender without a window (run_parts.py), never in the live one")
+    check_local_bake_guard(draft=draft, max_size=None if size == "auto" else size)
     os.makedirs(out_dir, exist_ok=True)
     col = coll(sc, "BAKE")
     clear(col)

@@ -7,7 +7,7 @@ description: "Builds and corrects any 3D model in Blender — buildings, vehicle
 
 ## Antigravity runtime
 
-In Antigravity, keep 3D modeling, blockout, edits, and live scene assembly local through the `blender` MCP, and offload heavy Cycles renders or Cycles baking to Google Colab via the `colab` MCP using `$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md`.
+In Antigravity, keep 3D modeling, blockout, edits, and live scene assembly local through the `blender` MCP. Never bake final Cycles textures locally (`bm_mat.py` blocks non-draft local bakes): have `blender-material-artist` run local `draft: True` (`<= 512 px`) and `BM_BAKE_MODE=prepare`, offload final Cycles baking from the main session to Google Colab GPU via the `colab` MCP (`$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md` + `scripts/colab_bake.py`), then run `BM_BAKE_MODE=finalize` locally.
 
 # Blender modeling — the director
 

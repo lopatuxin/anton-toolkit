@@ -87,6 +87,24 @@ textures and project library), any engine limits (max images, light), an output 
 `<asset>\work\mat\r<N>`, and from round 2 the specific notes to apply. Tell the owner in one line
 that the materials are being made. Read its report and verify the numbers in `<out>/result.json`.
 
+When remote Colab baking is active (Antigravity), split the pass so the main session owns the single
+Colab connection and never bakes full-resolution Cycles textures locally:
+1. Dispatch `blender-material-artist` to tune materials locally with fast drafts (`draft: True`,
+   `<= 512 px`, `4` samples) and finish with `BM_BAKE_MODE=prepare` (producing
+   `<SCENE>_colab_ready.blend` and `colab_bake_job.json`, or a packed `.blend` + standalone bake
+   script for custom foliage/atlas bakes).
+2. In the main session, upload the prepared job to Google Drive and run `scripts/colab_bake.py` on
+   Google Colab GPU via `colab-render`, then download `<SCENE>_baked.blend`, baked PNG maps, and
+   `bake_result.json` back to `<out>`.
+3. Run `BM_BAKE_MODE=finalize` locally (via `blender-material-artist` or the runner) to produce
+   `material_gates`, EEVEE beauty renders, the exported `.glb`, and `glb_report` with zero local
+   Cycles baking.
+
+Correct: tune locally in `draft: True`, prepare `<SCENE>_colab_ready.blend`, bake full-resolution
+maps on Colab GPU from the main session, and run `BM_BAKE_MODE=finalize` locally.
+Incorrect: let `blender-material-artist` run full-resolution local Cycles baking on the owner's PC,
+or ask the background subagent to open `colab` MCP itself.
+
 If `blender-material-artist` reports that an existing library texture still reads too clean, generic,
 or wrong for a role, generate a better seamless base texture in the main session, inspect it, and
 send a follow-up round to the same agent.

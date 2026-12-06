@@ -1,7 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "youtube-toolkit",
-  "version": "0.6.7-antigravity.he07c78aa5bdc",
+  "version": "0.6.7-antigravity.hc3d4a0b1db8f",
   "description": "Toolkit for running a Russian-language IT/vibe-coding YouTube channel: own-channel analytics, competitor analysis, idea generation, content planning, script writing, editing sheets, recorded-voice video assembly, motion clips, SEO, thumbnails, and on-channel lead generation",
   "author": {
     "name": "Anton"

@@ -5,6 +5,10 @@ description: "Makes the motion clips for one of the owner's YouTube videos on Hy
 
 <!-- Generated from plugins/youtube-toolkit/skills/yt-motion/SKILL.md; edit that source, then run npm run build. -->
 
+## Antigravity runtime
+
+In Antigravity, when motion scenes include heavy Blender 3D renders or script-driven `FFmpeg` encoding with compact assets, offload the heavy render/encode step to Google Colab via the `colab` MCP following `$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md` (A100/H100 for Cycles, NVIDIA L4 with `NVENC` for MP4).
+
 # yt-motion — motion clips for a video
 
 You are the director. You plan every motion scene of the video — what each shows, the style, colors, fonts, the character of the motion, the rhythm — and agree every seam in advance: where one motion scene cuts straight to the next, the last frame of the first is the first frame of the second. Scene workers (Opus, medium effort) build one scene each, all in parallel; a checker (Sonnet) after each worker fixes the technical faults and sends you its art notes. You send art notes back to the workers in one batch per round, never one at a time.
