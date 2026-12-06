@@ -1,13 +1,15 @@
 ---
 name: blender-materials
 description: >
-  Makes or fixes the materials of any Blender model or skinned garment for a game: evaluates
-  existing textures against the target style, generates seamless base textures when existing ones
-  do not fit, builds layered Blender node materials (preserved texture colour, per-piece tone and
-  warmth, edge wear, crevice grime, moss, roughness breakup, normal/bump relief), and bakes Color,
-  Normal, and ORM texture sets via the material-artist agent in background Blender. Use for every
-  Blender model once its form is built, or whenever materials look flat, monochrome, or plastic.
-  Not for modelling geometry (blender-modeling). Runs in the main conversation.
+  Exclusive workflow for making or fixing materials of any Blender 3D model, prop, foliage/atlas
+  asset, or skinned garment: evaluates existing textures against the target style, generates
+  seamless base textures when existing ones do not fit, builds layered Blender node materials
+  (colour variety, per-piece tone/warmth, edge wear, crevice grime, moss, roughness breakup,
+  normal/bump relief), and bakes Color, Normal, and ORM sets via blender-material-artist in
+  background Blender. Invoke for every Blender asset once geometry is ready — including plants,
+  props, and kits built inside a wider location task — or whenever materials look flat or plastic;
+  never hand-write material or bake scripts. Not for modelling geometry (blender-modeling). Runs in
+  the main conversation.
 when_to_use: >
   "сделай материалы", "материалы ужасные", "поправь материалы", "текстуры для модели", "/blender-materials"
 ---
@@ -23,11 +25,12 @@ before starting.
 
 ## Mandatory gate
 
-Every 3D asset built or updated in Blender gets its materials through this skill and
-`blender-material-artist`. Do not bypass it by hand-writing a single-texture tint shader inside a
-modelling script or falling back to an older flat project helper script. Project conventions govern
-engine limits (lighting, max images per GLB, UV channels, export format) — pass those limits to the
-agent rather than skipping node materials and baking.
+Every 3D asset built or updated in Blender — including props, foliage, trees, texture atlases, and
+environment kits made inside a wider scene task — gets its materials exclusively through this skill
+and `blender-material-artist`. Do not bypass it by hand-writing shaders, writing procedural
+node/bake scripts inside a modelling script, or copying an older project helper script. Project
+conventions govern engine limits (lighting, max images per GLB, UV channels, export format) — pass
+those limits to the agent rather than skipping `blender-material-artist`.
 
 Correct: finish geometry, evaluate/generate fitting base textures, dispatch `blender-material-artist`,
 bake Color + Normal + ORM at >= 500 px/m, and inspect close-up beauty renders before showing the owner.

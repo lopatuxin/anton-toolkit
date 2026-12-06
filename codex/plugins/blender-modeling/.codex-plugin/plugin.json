@@ -1,6 +1,6 @@
 {
   "name": "blender-modeling",
-  "version": "0.3.0-codex.h869d65e2973d",
+  "version": "0.3.1-codex.hf129e7b53eb5",
   "description": "Builds game-ready 3D models in Blender from reference images, split into parts that builder agents work out in parallel to measured gates, with a fresh-eyes reviewer against the reference, and bakes multi-layer node materials (Color, Normal, ORM) from curated or generated textures",
   "author": {
     "name": "Anton"

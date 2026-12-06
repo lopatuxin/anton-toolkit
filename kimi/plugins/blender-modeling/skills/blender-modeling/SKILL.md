@@ -1,6 +1,6 @@
 ---
 name: blender-modeling
-description: "Builds and corrects 3D models in Blender — buildings, vehicles, props, clothing, armor, furniture, machines, plants, game assets — from reference images: the main session sets the reference, brief and blockout in the live Blender, then splits the model into parts that builder agents work out in parallel to measured gates (real size, silhouette overlap, mesh checks, joints), with a fresh-eyes reviewer against the reference before the owner sees it. Use for any request to model, rebuild or fix something in Blender. Not for FreeCAD parts (freecad-design) or for rigging and animation only. Runs in the main conversation."
+description: "Builds and corrects any 3D model in Blender — buildings, vehicles, props, clothing, armor, furniture, machines, plants, trees, rocks, environment kits — from reference images: the main session sets the reference, brief and blockout in live Blender, splits the model into parts for parallel builder agents to measured gates (size, silhouette overlap, mesh checks, joints), routes all materials exclusively through blender-materials, and runs an independent fresh-eyes reviewer before showing the owner. Invoke whenever any task creates, rebuilds, or edits a 3D model in Blender — including models needed inside a broader scene, level, or location task; never bypass with standalone modeling scripts. Not for FreeCAD (freecad-design) or rigging/animation only (animate-from-reference). Runs in the main conversation."
 when_to_use: |
   "сделай модель", "смоделируй в блендере", "собери в blender", "поправь модель", "/blender-modeling"
 ---
@@ -41,6 +41,21 @@ and returns data by assigning a dict to `result`. Read before the first call:
 `PLUGIN_ROOT/references/parts.md` (asset folder, dims.py, part files, the background
 runner), `PLUGIN_ROOT/references/live-blender.md` (live-Blender traps);
 `PLUGIN_ROOT/references/techniques.md` has the construction recipes.
+
+## Mandatory gate
+
+Every 3D model created, rebuilt, or fixed in Blender runs through this skill end-to-end —
+including plants, trees, rocks, props, and environment kits needed inside a wider location or
+scene task. Do not bypass the reference, brief, parts/gates, `blender-materials`, or
+`blender-reviewer` steps by writing standalone Blender scripts directly in the main session, even
+when older folders in the project contain legacy generator scripts.
+
+Correct: open `blender-modeling`, establish references and brief, build through the parts/gates
+workflow, run `blender-materials` (`blender-material-artist`) for all materials, and run
+`blender-reviewer` before showing the owner.
+Incorrect: script a batch of environment models and bake their textures directly in the main
+session by copying an older project folder, skipping references, `blender-materials`, and
+`blender-reviewer`.
 
 ## Where things live
 
