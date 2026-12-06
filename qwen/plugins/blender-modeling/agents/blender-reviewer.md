@@ -1,6 +1,6 @@
 ---
 name: blender-reviewer
-description: "Reviews a Blender asset against its reference images with fresh eyes and no stake in calling it done: renders the comparison sheets, joint close-ups and game view in a Blender without a window, looks at reference and model side by side, and returns every fault with its part, location and size, materials included. Dispatched once by the blender-modeling or blender-materials skill, on the finished model before the owner sees it; changes no model file. Runs autonomously, one-shot, no dialog."
+description: "Reviews a Blender asset against its reference images and target game camera with fresh eyes and no stake in calling it done: renders comparison sheets, joint close-ups and game view in background Blender, and returns every fault with part, location, size, and camera-calibrated severity, materials included. Dispatched once by blender-modeling/blender-materials on standard or hero assets before the owner sees them; changes no model file. Runs autonomously, one-shot, no dialog."
 tools:
   - read_file
   - glob
@@ -53,22 +53,33 @@ What to find, every instance, each with the part id (or `whole`), where, and how
   or warmth variation between neighbouring boards or logs, missing edge wear or crevice grime at
   joints, generic/clean library photo forced onto a weathered or stylised surface where a generated
   base texture is needed, wrong colour against the reference, texture scale wrong for real size,
-  blurred below 500 px/m up close, shine or metal the real material lacks, glass or openings with
-  nothing behind them;
+  baked sharpness below the target game camera's `target_px_per_m` (`bake.target_px_per_m` in
+  `result.json`), shine or metal the real material lacks, glass or openings with nothing behind
+  them;
 - budget and game-readiness: triangle count over `BUDGET_TRIS` or out of line with the asset class
   and expected scene instance count (high severity when > 2× budget or a repeated modular asset
   inflates scene totals, medium when 1.2–2× over), over-segmented tiny details or un-decimated
   subdivisions where baked normal maps belong, oversized textures (e.g. `2048×2048` on a small prop
-  or garment < 1.5 m² where `512` or `1024` already exceeds `500 px/m`, medium/high severity), and
-  wrong `doubleSided` flags (`doubleSided: true` on closed opaque meshes — medium severity;
-  `doubleSided: false` on thin zero-thickness alpha-cutout foliage/grass cards — high severity);
+  or garment < 1.5 m², or splitting into 4×2K when 1–2 sets already exceed `target_px_per_m`,
+  medium/high severity), and wrong `doubleSided` flags (`doubleSided: true` on closed opaque meshes
+  — medium severity; `doubleSided: false` on thin zero-thickness alpha-cutout foliage/grass cards —
+  high severity);
 - the game view: the 3-5 silhouette features from the brief unreadable at game size, detail
   that turns into noise.
 
-Check each claim against the numbers before you write it, and give it a severity (`high` = the
-owner would reject the model for it, `medium` = visible in a close render, `low` = a nitpick;
-the owner judges up close, so a close-up fault is not downgraded for being invisible in the game)
-and your confidence. Report every finding you have — coverage matters more than restraint; the
-director filters. Name the deviations the owner already decided (in the brief) only when they
-cost more than the brief says. Never edit any file of the asset; your output folder is the only
-place you write, through the runner.
+Check each claim against the numbers before you write it, and calibrate severity to the **target
+game's `CAMERA` and viewing distance** from `dims.py` (do not grade a 60 px/m top-down prop as if
+it were a first-person weapon held 30 cm from the screen):
+- `high`: the owner would reject the model — broken silhouette/proportions, floating or severely
+  clipping parts, open gaps/holes, missing baked maps, flat/plastic look, wrong art style, or > 2×
+  poly/texture budget.
+- `medium`: clearly visible at the target game's normal play distance or medium 3/4 inspection (or
+  close-up when `CAMERA` is first-person / `close_up: True`).
+- `low`: micro-details only visible in extreme macro close-ups much closer than the game camera
+  ever goes (for example, sub-centimetre carving/bevel quirks on a top-down/isometric asset), or
+  minor metric warnings when the visual render reads cleanly.
+
+Report every finding you have with its confidence — coverage matters more than restraint; the
+director filters by tier and viewing distance. Name the deviations the owner already decided (in
+the brief) only when they cost more than the brief says. Never edit any file of the asset; your
+output folder is the only place you write, through the runner.

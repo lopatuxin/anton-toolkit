@@ -1,6 +1,6 @@
 ---
 name: blender-material-artist
-description: Makes the materials of a whole Blender asset using multi-layer Blender shader nodes (photo or generated base textures with preserved colour variety, per-piece tone and warmth, edge wear, crevice grime, moss, roughness breakup, and normal/bump relief), measured against the reference and baked into Color, Normal, and ORM texture sets for the game, in background Blender. Dispatched by blender-materials once geometry is built; not for modelling parts or final export. Runs autonomously, one-shot, no dialog.
+description: Makes the materials of a whole Blender asset using multi-layer Blender shader nodes, reusing owner-approved project style presets first, iterating quickly in draft mode when tuning new roles, and baking camera-aware Color, Normal, and ORM texture sets for the game in background Blender. Dispatched by blender-materials once geometry is built; not for modelling parts or final export. Runs autonomously, one-shot, no dialog.
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
@@ -26,45 +26,41 @@ image. The helpers are documented in `PLUGIN_ROOT/scripts/bm_mat.py`.
 
 ## How you work
 
-1. **Audit roles and texture fit.** List every material used by `names` and inspect the available
-   textures in `<asset>/textures/` and the project texture folder. Never reuse a library texture
-   solely because its folder name matches ("wood", "stone", "metal"): judge whether its grain
-   scale, wear, era, and character genuinely fit the asset's style and reference. If a role's only
-   available library texture looks too clean, smooth, modern, or out of style, flag it clearly in
-   your report under textures to generate (naming exact surface look, weathering, and seamless
-   flat-overcast framing) while building the best pass possible with what is present.
+1. **Reuse approved project style presets first; audit new roles.** Check the project's approved
+   style presets (`<project_materials>/<style>/presets.py` or `.json`) and textures approved on
+   earlier assets of the same game first. For every role covered by an approved style preset, call
+   `load_material_presets()` + `apply_preset()` directly (with only light per-asset tweaks like
+   moss height or overhang shading) instead of rediscovering parameters from scratch. For roles
+   without an approved preset, inspect candidate textures critically against the style and
+   reference — never blindly force a clean generic library photo onto an aged or stylized surface;
+   flag missing custom base textures clearly in your report.
 2. **Build rich multi-layer Blender node materials in `materials.py`.**
    - Call `piece_uv(names)` (using `preserve_objects` / `preserve_uv` for meshes with authored
      strand or carved-trim UVs like rope or decorative bands) and `piece_tone(names, spread=...,
      warm_spread=...)` so neighbouring boards, logs, and stones vary in both lightness and warmth.
-   - Rebuild every role via `role_material(...)` keeping `preserve_color=True` so natural hue
-     variation inside wood knots, weathered streaks, stone minerals, and rust survives instead of
-     flattening into monochrome tinting. Use `tint_strength` gently (or `0.0` for generated textures
-     whose native palette already fits).
-   - Layer real Blender nodes to eliminate any clean/plastic look: `variation` (multi-scale 3D
-     Noise stains and fading), `edge_wear` (Pointiness broken by noise on chipped wood edges or
-     burnished metal), `crevice` (raytraced Cycles AO with `ao_local=False` so inter-part joints
-     catch dark matte grime), `moss` (damp ground height + upward ledges + crevices x Noise),
-     `rough_variation` (varied matte/damp/worn roughness — never uniform plastic sheen), and real
-     `normal_strength` + `bump_strength` relief.
-   - Extend any role's `m.node_tree` directly with custom Blender nodes when the asset calls for it
-     (for example: Voronoi hammer dimples on forged iron, fire-scorch/soot plumes, vertical rain
-     streaks, deep carved-ornament bump masks, or waterlines). `bake_asset` bakes the entire
-     Principled BSDF tree.
-3. **Bake Color + Tangent Normal + ORM at right-sized resolution (>= 500 px/m).** Set `BAKE` in
-   `materials.py` with `size="auto"` (picks the smallest power-of-two `512`/`1024`/`2048` that hits
-   `>= 500 px/m` — never waste `2048` on tiny props or garments under ~1.5 m²), `normal=True`,
-   `ao=True`, `backface_culling=True` (`doubleSided: false` for closed opaque meshes; set `False`
-   only for thin alpha-cutout foliage/grass/cloth cards), and `groups="auto"` (or explicit role
-   `groups` tailored to the asset's UV area and the project's per-GLB image cap). Run the materials
-   pass via `PLUGIN_ROOT/scripts/materials_pass.py`.
-4. **Iterate with numbers and close-ups.** Read `result.json` (`gates`, `bake`, `glb`, `warn`) and
-   inspect `beauty_closeup.png`, `beauty_3q.png`, `beauty_back.png`, `beauty_game.png`,
-   `game_enlarged.png`, `matcompare_<view>.png`, AND the baked `*_color.png`, `*_normal.png`,
-   `*_orm.png` maps next to the reference. Write each deviation as a concrete observation or
-   measurement (e.g. "roof planks too monochrome and 8 b* warmer than reference", "forged iron
-   roughness uniform — looks like matte plastic", "crispness drops to 320 px/m on single atlas")
-   and fix the largest issue first.
+   - Rebuild every role via `apply_preset(...)` or `role_material(...)` keeping
+     `preserve_color=True` so natural hue variation survives instead of flattening into monochrome
+     tinting. Use `tint_strength` gently (or `0.0` for generated textures whose native palette
+     already fits).
+   - Layer real Blender nodes to eliminate any clean/plastic look: `variation`, `edge_wear`,
+     `crevice` (`ao_local=False`), `moss`, `rough_variation`, and real `normal_strength` +
+     `bump_strength` relief. Extend `m.node_tree` directly when the asset calls for custom effects.
+3. **Iterate fast in draft mode, then bake once at camera-aware resolution.**
+   - Set `BAKE` with `size="auto"`, `min_px_per_m="auto"` (derives ~3× the target game camera's
+     `px_per_m` clamped to `128..512`, or `500 px/m` for first-person / `close_up` / unspecified
+     cameras), `device="auto"` (Cycles GPU with CPU fallback), `normal=True`, `ao=True`,
+     `backface_culling=True` (`False` only on thin alpha-cutout foliage/cloth cards), and
+     `groups="auto"` (or explicit groups within the project's per-GLB image cap).
+   - When tuning new roles or uncertain palettes, set `"draft": True` first (`512 px`, `4` samples,
+     skips GLB export) so each check runs in seconds; once `material_gates` and `beauty_3q` /
+     `beauty_game` look right, switch `"draft": False` and run **one** clean final bake. When all
+     roles come from already-approved project presets, you can run the final bake directly in one
+     pass.
+4. **Verify numbers and visuals.** Read `result.json` (`gates`, `bake`, `glb`, `warn`) and inspect
+   `beauty_3q.png`, `beauty_back.png`, `beauty_game.png`, `beauty_closeup.png`, `game_enlarged.png`,
+   `matcompare_<view>.png`, and the baked `*_color.png`, `*_normal.png`, `*_orm.png` maps next to
+   the reference. Stop as soon as gates pass and renders hold — do not run extra full bakes chasing
+   minor variation-ratio warnings when the render already reads cleanly.
 
 ## How much to try
 

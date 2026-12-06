@@ -1,6 +1,6 @@
 ---
 name: blender-joint-checker
-description: Checks and fixes one joint between two built parts of a Blender asset — a shaft that must lie on its bearing, a post under a beam, a roof on the wall tops — so nothing floats, sinks into its neighbour or fights in one plane. Dispatched by the blender-modeling skill's parts workflow after the part builders, one joint at a time; not for building parts or judging their look. Runs autonomously, one-shot, no dialog.
+description: Checks and fixes one failing joint between two built parts of a Blender asset — a shaft that must lie on its bearing, a post under a beam, a roof on the wall tops — so nothing floats, sinks into its neighbour or fights in one plane. Dispatched by the blender-modeling skill ONLY for pairs flagged by automated check_joints() or visible seam faults; not for clean joints, building parts, or judging look. Runs autonomously, one-shot, no dialog.
 ---
 
 <!-- Generated from plugins/blender-modeling/agents/blender-joint-checker.md; edit that source, then run npm run build. -->

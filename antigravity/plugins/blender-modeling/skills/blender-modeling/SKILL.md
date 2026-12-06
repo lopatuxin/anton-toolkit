@@ -1,6 +1,6 @@
 ---
 name: blender-modeling
-description: 'Builds and corrects any 3D model in Blender — buildings, vehicles, props, clothing, armor, furniture, machines, plants, trees, rocks, environment kits — from reference images: the main session sets the reference, brief and blockout in live Blender, splits the model into parts for parallel builder agents to measured gates (size, silhouette overlap, mesh checks, joints), routes all materials exclusively through blender-materials, and runs an independent fresh-eyes reviewer before showing the owner. Invoke whenever any task creates, rebuilds, or edits a 3D model in Blender — including models needed inside a broader scene, level, or location task; never bypass with standalone modeling scripts. Not for FreeCAD (freecad-design) or rigging/animation only (animate-from-reference). Runs in the main conversation. Use when: "сделай модель", "смоделируй в блендере", "собери в blender", "поправь модель", "/blender-modeling"'
+description: "Builds and corrects any 3D model in Blender — buildings, vehicles, props, clothing, armor, furniture, machines, plants, trees, rocks, environment kits — adapted to the target game's camera, budgets, and style: scales process depth by asset tier (prop, standard, hero), reuses project geometry kits and approved material presets, runs automated joint checks before dispatching seam fixers, routes materials through blender-materials, and runs camera-aware review before showing the owner. Invoke whenever any task creates, rebuilds, or edits a 3D model in Blender — never bypass with standalone modeling scripts. Not for FreeCAD (freecad-design) or rigging/animation only (animate-from-reference). Runs in the main conversation. Use when: \"сделай модель\", \"смоделируй в блендере\", \"собери в blender\", \"поправь модель\", \"/blender-modeling\""
 ---
 
 <!-- Generated from plugins/blender-modeling/skills/blender-modeling/SKILL.md; edit that source, then run npm run build. -->
@@ -41,18 +41,18 @@ runner), `PLUGIN_ROOT/references/live-blender.md` (live-Blender traps);
 
 ## Mandatory gate
 
-Every 3D model created, rebuilt, or fixed in Blender runs through this skill end-to-end —
-including plants, trees, rocks, props, and environment kits needed inside a wider location or
-scene task. Do not bypass the reference, brief, parts/gates, `blender-materials`, or
-`blender-reviewer` steps by writing standalone Blender scripts directly in the main session, even
-when older folders in the project contain legacy generator scripts.
+Every 3D model created, rebuilt, or fixed in Blender runs through this skill — including plants,
+trees, rocks, props, and environment kits needed inside a wider location or scene task. Choose the
+asset's tier (`prop`, `standard`, or `hero`) to match its role and the target game's camera rather
+than running a full hero pipeline on every small prop or bypassing the skill with standalone
+scripts. All material authoring still goes through `blender-materials` (`blender-material-artist`),
+reusing owner-approved style presets of the project whenever they already exist.
 
-Correct: open `blender-modeling`, establish references and brief, build through the parts/gates
-workflow, run `blender-materials` (`blender-material-artist`) for all materials, and run
-`blender-reviewer` before showing the owner.
-Incorrect: script a batch of environment models and bake their textures directly in the main
-session by copying an older project folder, skipping references, `blender-materials`, and
-`blender-reviewer`.
+Correct: open `blender-modeling`, pick the right tier (`prop`/`standard`/`hero`), reuse the
+project's geometry kit (`_lib/`) and approved material presets, run automated gates, author/bake
+materials via `blender-materials`, and review appropriately for the tier and game camera.
+Incorrect: script a batch of environment models and bake flat single-texture materials directly in
+the main session, OR spin up 20+ agents and 4×2K textures on a small repeated prop.
 
 ## Where things live
 
@@ -60,12 +60,22 @@ session by copying an older project folder, skipping references, `blender-materi
   `<asset>.py` (setup, blockout, assembly, export), `dims.py` (shared numbers and the parts) and
   one `parts/<id>.py` per part. Layout and contracts are in parts.md. Asset scripts never name the
   plugin folder: the caller loads the helpers first.
+- **Reuse project geometry kits and approved materials first.** Every game project builds up its
+  own reusable vocabulary — hewn logs, planks, stone blocks, hardware, wheels, foliage cards in
+  `<project_art>/_lib/` (loaded automatically via `KIT_LIBS` in `dims.py` / `load_kit()`), and
+  owner-approved material style presets in `<project_materials>/<style>/presets.py` (or `.json`,
+  loaded via `load_material_presets()` / `apply_preset()`). Before coding a new asset, inspect the
+  project's `_lib/`, approved material presets, and sibling finished assets of the same style and
+  reuse them directly. After the first flagship asset of a new style is approved by the owner,
+  extract its clean parametric building blocks into `_lib/` and save its approved textures and
+  material recipes into the style preset file so every later asset in that style builds 3–5× faster
+  with consistent craft.
 - **The project's technical conventions come first.** Before the first model in a project, read its
   model conventions: the README next to existing model scripts, its CLAUDE.md and rules, its memory
   notes about models. Axes, origin, units, export format, engine image/triangle caps, game camera
-  and light come from the project. Material authoring still always runs through the
-  `blender-materials` skill and `blender-material-artist` — never bypass them for a legacy
-  single-texture helper script.
+  (`CAMERA` with `px_per_m`, `elev`, `close_up`) and light (`LIGHT`) come from the project and
+  govern silhouette detail, bake sharpness, and review severity automatically. Material authoring
+  still always runs through `blender-materials` and `blender-material-artist`.
 - **The live Blender is where the owner looks**: setup, blockout and every assembly run there
   through MCP, in the asset's own scene. Builder agents never touch it — they work in Blender
   without a window on `work/calib.blend`. On this machine the owner asked (2026-10-22) for model
@@ -74,16 +84,16 @@ session by copying an older project folder, skipping references, `blender-materi
 
 ## Quality bar
 
-The owner judges the model up close in his Blender, not at the game camera. These hold for every
-phase and every agent; the first real asset (a port of four buildings) broke each of them.
+Calibrate geometric craft, texture sharpness, and review strictness to the **target game's viewing
+distance and camera** (`CAMERA` in `dims.py` — top-down/isometric vs third-person vs first-person
+or close-up showcase) while keeping every model solid and authentic:
 
-- **No cuts for the game camera, and no wasted polygons or textures.** Never simplify real
-  silhouette, proportions, or close-up visual craft because the game camera would not show it: what
-  the game shows is the owner's call. At the same time, never burn triangles on invisible
-  subdivisions, over-segmented tiny cylinders/bevels, buried interior faces, or oversized textures on
-  small or repeated assets. Keep every model right-sized for its asset class and scene repetition;
-  a real limit (video memory, engine cap) goes to the owner as numbers with options, never applied
-  silently.
+- **Right-sized craft — neither plastic shortcuts nor invisible bloat.** Never ship a box stack,
+  floating parts, broken joints, or flat monochrome plastic. Equally, never waste triangles or
+  agent iterations sculpting millimetre details or baking 4×2K sets that vanish below a pixel in the
+  target game's camera (unless the game is first-person or close-up showcase). Keep every model
+  right-sized for its asset class, camera distance, and scene repetition; any real engine cap goes
+  to the owner as numbers with options, never applied silently.
 - **Numbers are measured.** Every number in dims.py comes from the reference (silhouette profiles,
   mask rows and columns, a landmark of known size), with its source in the comment; whatever the
   references do not show goes to INFERRED in the brief. Most of the port's review findings were
@@ -147,44 +157,61 @@ Incorrect: modelling every individual weave strip or heavy multi-segment bevel s
 hits 11,400 tris with three 2048px maps, or building a 10,000-tri fence module repeated 54 times
 (540,000 tris for a single fence) with `doubleSided: true` on closed solids.
 
+## Asset tiers (speed without losing craft)
+
+Pick one tier in Phase 0 (`TIER` in `brief.md` and `dims.py`) so simple and medium assets do not
+pay the overhead of a multi-round hero build:
+
+- **`prop`** (small clutter, handhelds, footwear, simple furniture, rocks, bushes, modular fence or
+  kit pieces): 1 reference image (3/4 or front+side), **1 part** (`PARTS = {"main": ...}` — no
+  split, no `blender-joint-checker`), silhouette gate `0.85` (or size + visual check when using a
+  single 3/4 reference), 1 `blender-material-artist` pass reusing approved project presets
+  (`min_px_per_m="auto"`), skip `blender-reviewer` unless it sets a new style or fails gates.
+- **`standard`** (secondary buildings, barns, gates, carts, bridges, medium machines): front + side
+  ortho views (skip back when symmetric or simple), **1–3 cohesive parts**, silhouette gate `0.88`,
+  automated `check_joints(sc)` on assembly (dispatch `blender-joint-checker` ONLY on pairs in
+  `failed_pairs`), reuse project `_lib/` parts and approved material presets, 1 `blender-reviewer`
+  pass fixing only `high` blockers.
+- **`hero`** (flagship landmarks, hero characters, key vehicles, first style-setting structure of a
+  biome or architectural set): full ortho views + 3/4 style sheet approved by the owner, **2–5
+  parts**, silhouette gate `0.90`, automated `check_joints(sc)` first (dispatch
+  `blender-joint-checker` ONLY on failed or visually broken seams), establish and promote reusable
+  `_lib/` geometry helpers and approved material presets, 1 camera-calibrated `blender-reviewer`
+  pass fixing `high` blockers and genuine `medium` defects visible at the target viewing distance.
+
 ## Phase 0 — reference and brief
 
-No reference, no model. Use what the owner gave; otherwise draw one through the image route in
-the global instructions (Codex): an orthographic model sheet — front, side and back of the same
-object at one scale on a plain light background, no labels or shadows on the ground, the camera
-level with the object's middle so no top surface shows (say so in the prompt) — plus one
-3/4 concept in the target style. One picture per request; look at it before using it. A generated
-sheet goes to the owner before modelling: an approved picture is the spec. Crop each orthographic
-view into its own file (`ref/front.png`, `ref/right.png`, ...), sharing one ground line. Views are
-named like Blender's numpad views, by where the viewer stands: `right` is seen from +X with the
-asset's front (-Y) at the image's left — for an asset facing -Y that is its own left side. Check
-on each drawing which end is the front before naming the file; a mirrored side view builds a
-mirrored model.
+No reference, no model. Use what the owner gave; otherwise draw one through the session's
+configured image generator: match views to `TIER` (`prop`: 1 clean 3/4 or front+side image;
+`standard`: front + side orthographic views at one scale on a plain light background, level with
+the object's middle, plus optional 3/4; `hero`: front, side, and back when asymmetric, plus one
+3/4 concept in the target style). One picture per request; look at it before using it. A generated
+sheet for `hero` (or a new style) goes to the owner before modelling: an approved picture is the
+spec. Crop each orthographic view into its own file (`ref/front.png`, `ref/right.png`, ...),
+sharing one ground line. Views are named like Blender's numpad views, by where the viewer stands:
+`right` is seen from +X with the asset's front (-Y) at the image's left — for an asset facing -Y
+that is its own left side. Check on each drawing which end is the front before naming the file; a
+mirrored side view builds a mirrored model.
 
 A real or historical thing (a village windmill of the 1930s, a GAZ-AA, a merchant's house) is drawn
 from photographs of the real thing, never from a text description alone: a sheet invented from
 words comes out as a generic object of the wrong type, and the owner rejects it. Find photos of
 surviving examples of the right region and period (open-air museums, Wikimedia Commons,
 public-domain archives such as Prokudin-Gorsky), name each file with its source, licence and size
-and download only with the owner's yes, then give them to Codex as the references to copy the
-construction from, with the project's concept art only for style.
-
-Codex writes only inside its working directory and its task runner wants a git repository there:
-run it with `--cwd` set to the asset's folder (`git init` it once). Otherwise it saves into the
-session's folder — inside a vault, Obsidian then creates notes for the new folder and the vault's
-auto-commit picks the picture up.
+and download only with the owner's yes, then pass them to the image generator as references to copy
+the construction from, with the project's concept art only for style.
 
 Write `<asset>/brief.md`:
 
 ```text
-ASSET       name, category, what it is in the game
+ASSET       name, category, TIER (prop | standard | hero), what it is in the game
 VIEWS       per image: which view, orthographic or perspective; perspective is for detail only
 SIZE        real size per axis with the evidence (door 2 m, storey 3 m, wheel, human 1.75 m)
 PROPORTIONS 6-12 ratios read off the orthographic views that the blockout must hit
-PARTS       every part in build order: method (see techniques), attaches to, moves about
+PARTS       every part in build order (1 for prop, 1-3 for standard, 2-5 for hero): method, reused _lib/ helpers, attaches to
 SILHOUETTE  the 3-5 features that make it read from the game camera
-MATERIALS   per part: role (weathered boards, tarred roof, iron straps), library or colour
-TARGET      engine and format, game camera angle, asset class & expected scene instances, triangle & texture budget
+MATERIALS   per part: role, approved project style preset to reuse (or new texture needed)
+TARGET      engine and format, game camera (elev, px_per_m, close_up), asset class & expected scene instances, triangle & texture budget
 INFERRED    everything the references do not show, and what was assumed
 ```
 
@@ -239,31 +266,35 @@ makes the outline, its `size` and gate. Then `save_scene_copy(sc, ASSET + r"\wor
 
 ## Phase 3 — parts, in rounds
 
-Run the workflow, one builder per part, all at once:
+Run the workflow for all parts of the chosen `TIER` (`1` part for `prop`, `1–3` for `standard`,
+`2–5` for `hero`), with `joints: []` on round 1 so seam agents are not launched blindly:
 
 ```text
 Workflow({scriptPath: "PLUGIN_ROOT/workflows/blender-parts.js", args: {
   asset, blender, scripts: "PLUGIN_ROOT/scripts", round: 1,
-  parts: [{id, notes}], joints: [{a, b}], review: false }})
+  parts: [{id, notes}], joints: [], review: false }})
 ```
 
 `blender` is the newest `C:\Program Files\Blender Foundation\Blender *\blender.exe` (or the
-running Blender's path); `joints` are the touching pairs from PARTS. Tell the owner in one line
-that the parts are being built and how many agents work. The run is backgrounded: wait for its
-notification.
+running Blender's path). Tell the owner in one line that the parts are being built and how many
+agents work. The run is backgrounded: wait for its notification.
 
 After each round — never while one runs: assembly rewrites the masks and calib.blend that the
 running agents read:
 
 1. Assemble in the live Blender: `build("parts")` of the master script builds every part file,
-   re-saves calib.blend and returns `whole_gates` — overlap per view with the mismatch split by
-   part, size, mesh gates over the whole.
-2. Read the builders' results and the joints. Answer the builders' questions (a shared number
-   in dims.py that is wrong is yours to fix, then every part that uses it is rebuilt).
-3. The next round goes only to the parts with a failed gate or an open joint, with those notes
-   as measurements. Stop after the round in which every part passes and every joint holds, or
-   after three rounds. The reviewer is not part of these rounds: it looks once, at the finished
-   model (below).
+   re-saves calib.blend and returns `whole_gates` — overlap per view split by part, size, mesh
+   gates over the whole, and automated `joints` (`check_joints(sc)`) listing any `failed_pairs`
+   (open gap, floating piece, or inter-part coplanar faces).
+2. Read the builders' results and `whole["joints"]`. Answer the builders' questions (a shared
+   number in `dims.py` that is wrong is yours to fix, then rebuild only the affected parts).
+3. Dispatch `blender-joint-checker` **only** for pairs flagged in `whole["joints"]["failed_pairs"]`
+   (or showing a visible seam gap on the assembly render). When `check_joints` passes cleanly, skip
+   joint-checker agents altogether.
+4. Send a follow-up round only to parts with a failed gate or unresolved joint, with concrete
+   measurements. Stop as soon as gates pass (`passed: true`, tier gate `0.85`/`0.88`/`0.90`) —
+   never chase 98% overlap once the gate passes and the silhouette reads cleanly. Max 2 rounds on
+   `prop`/`standard`, 3 on `hero`. The reviewer runs once at the end (below).
 
 Before explaining why a gate misses, measure it: `silhouette_iou(..., regions={...})` splits the
 missing overlap by part. In the first test the explanation came first — "the sheet mirrors the
@@ -282,20 +313,21 @@ by three faces, flipped faces, over budget; read every warning.
 Materials are always made through the `blender-materials` skill and its `blender-material-artist`
 agent — never improvised inside a modelling script and never bypassed with an older flat
 single-texture helper script, even for props, rigged clothing, or projects that have legacy
-surfacing scripts. Before dispatching the material artist, evaluate existing textures critically
-against the asset's style and reference: generate dedicated seamless flat-lit base textures when
-existing ones are too clean, generic, or out of style. Build rich multi-layer Blender node
-materials (preserved colour variety, per-piece tone and warmth, edge wear, crevice grime, moss,
-roughness breakup, normal/bump relief) and bake Color + Tangent Normal + ORM at >= 500 texels per
-metre using the smallest power-of-two resolution (`512`, `1024`, or `2048`) that reaches that
-sharpness (`size="auto"` in `BAKE`, splitting into 2–4 baked 2K sets only on larger structures
-within the engine's image cap).
+surfacing scripts. Reuse owner-approved style textures and presets already created for the current
+game (`load_material_presets` / `apply_preset`) first; only generate new seamless flat-lit base
+textures for new roles or when an unvetted library photo does not fit the style. Build multi-layer
+Blender node materials and bake Color + Tangent Normal + ORM using camera-aware sharpness
+(`min_px_per_m="auto"`, `size="auto"` in `BAKE`, deriving ~3× the target game camera's `px_per_m`
+clamped to `128..512`, or `500 px/m` for first-person/close-up/unspecified cameras). Iterate look
+and colour in fast `draft=True` mode (512 px, 4 samples) when tuning new roles, then run one final
+bake at full target resolution.
 The parts' `M(role)` names are the roles.
-Correct: finish geometry, load `blender-materials`, evaluate/generate fitting base textures,
-dispatch `blender-material-artist`, and inspect close-up beauty renders plus baked albedo, normal,
-and ORM maps before showing the owner.
+Correct: finish geometry, load `blender-materials`, reuse approved project presets (or generate
+missing style textures), dispatch `blender-material-artist` with `min_px_per_m="auto"`, and inspect
+beauty renders plus baked maps before showing the owner.
 Incorrect: write a surfacing script directly in the main session using one tiled library photo and
-vertex colours, skipping `blender-materials` and Blender shader-node baking.
+vertex colours, OR force 4×2K textures on a top-down prop where one 1K–2K set already gives 3×
+screen sharpness.
 
 ## Phase 5 — export and what shipped
 
@@ -310,20 +342,36 @@ master is an export bug, not a rounding issue.
 
 ## Reviewer on the finished model
 
-The reviewer runs once, when the model is ready — parts through their gates, materials baked —
-and before the owner sees it: Agent tool, `subagent_type: "blender-reviewer"`,
-with the asset folder, blender.exe, the scripts folder, the materials pass folder and an output
-folder `work\final\review`. Not after every round of parts or materials: on the bench test a
-review per round took 37% of all tokens and about 50 of 90 minutes, re-checking parts that had
-not changed.
+On `prop` tier, skip `blender-reviewer` when all gates pass and the director's visual check of
+`beauty_3q`, `beauty_game`, and `glb_report` is clean (run it only if the prop sets a new visual
+style or fails a gate). On `standard` and `hero` tiers, the reviewer runs once when the model is
+ready — parts through their gates, materials baked — and before the owner sees it: Agent tool,
+`subagent_type: "blender-reviewer"`, with the asset folder, blender.exe, the
+scripts folder, the materials pass folder, `TIER`, and an output folder `work\final\review`. Not
+after every round of parts or materials: on the bench test a review per round took 37% of all
+tokens and about 50 of 90 minutes, re-checking parts that had not changed.
 
-Its high and medium findings are the work queue of one fix round. Check each claim against the
-numbers, then send the geometry findings as notes to the parts workflow for the parts they name
-(`review: false`) and the material findings as notes to one more materials round (the
-blender-materials skill says how); assemble, re-bake and re-export. Low findings are not sent to
-any agent: they go to the owner as a list with their numbers, beside what is left after the fix
-round. On the second bench three low notes in the materials fix round (a dark line on one leg
-seen only in a close-up, a variation ratio) took about half of its 28 minutes.
+Filter findings by the target game's viewing distance and `TIER`:
+- Always fix `high` findings (broken geometry/joints, wrong silhouette/proportions, missing baked
+  maps, plastic look, wrong style, severe budget bloat).
+- On `hero` tier, also fix `medium` findings that visibly hurt the asset at the target game's
+  viewing distance (or close-up in first-person / close-camera games). On `standard` tier, do not
+  launch a full rebuild/rebake round solely for `medium` polish items — pass them to the owner.
+- `low` findings (including macro-only micro-details far closer than the game camera ever goes) are
+  never sent to any agent: list them briefly for the owner alongside remaining measured deviations.
+  When no qualifying fix items exist, skip the fix round completely and ship straight to the owner.
+
+## Promoting reusable assets (after owner approval)
+
+When the owner approves the first `hero` or style-setting asset of a project's biome or
+architectural theme, promote its reusable pieces so every later model builds in a fraction of the
+time:
+- Move clean, generic parametric part helpers (hewn logs, rough planks, chiseled stones, iron
+  straps, railings, wheels) into `<project_art>/_lib/<theme>.py` and reference them via `KIT_LIBS`
+  in subsequent assets' `dims.py`.
+- Save its approved seamless textures and tuned `role_material` parameter dicts into
+  `<project_materials>/<style>/presets.py` (or `.json`) so subsequent assets call
+  `load_material_presets()` and `apply_preset()` directly.
 
 ## Showing the owner
 

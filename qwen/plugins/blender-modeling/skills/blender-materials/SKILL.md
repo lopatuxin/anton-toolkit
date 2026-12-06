@@ -1,6 +1,6 @@
 ---
 name: blender-materials
-description: 'Exclusive workflow for making or fixing materials of any Blender 3D model, prop, foliage/atlas asset, or skinned garment: evaluates existing textures against the target style, generates seamless base textures when existing ones do not fit, builds layered Blender node materials (colour variety, per-piece tone/warmth, edge wear, crevice grime, moss, roughness breakup, normal/bump relief), and bakes Color, Normal, and ORM sets via blender-material-artist in background Blender. Invoke for every Blender asset once geometry is ready — including plants, props, and kits built inside a wider location task — or whenever materials look flat or plastic; never hand-write material or bake scripts. Not for modelling geometry (blender-modeling). Runs in the main conversation. Use when: "сделай материалы", "материалы ужасные", "поправь материалы", "текстуры для модели", "/blender-materials"'
+description: 'Exclusive workflow for making or fixing materials of any Blender 3D model, prop, foliage/atlas asset, or skinned garment: reuses owner-approved project style presets and textures first, generates seamless base textures only for missing or ill-fitting roles, builds layered Blender node materials, iterates quickly in draft mode, and bakes camera-aware Color, Normal, and ORM texture sets via blender-material-artist in background Blender. Invoke for every Blender asset once geometry is ready or whenever materials look flat or plastic; never hand-write material or bake scripts. Not for modelling geometry (blender-modeling). Runs in the main conversation. Use when: "сделай материалы", "материалы ужасные", "поправь материалы", "текстуры для модели", "/blender-materials"'
 ---
 
 <!-- Generated from plugins/blender-modeling/skills/blender-materials/SKILL.md; edit that source, then run npm run build. -->
@@ -28,37 +28,50 @@ node/bake scripts inside a modelling script, or copying an older project helper 
 conventions govern engine limits (lighting, max images per GLB, UV channels, export format) — pass
 those limits to the agent rather than skipping `blender-material-artist`.
 
-Correct: finish geometry, evaluate/generate fitting base textures, dispatch `blender-material-artist`,
-bake Color + Normal + ORM at >= 500 px/m, and inspect close-up beauty renders before showing the owner.
+Correct: finish geometry, reuse approved project style presets (or generate missing base textures),
+dispatch `blender-material-artist` with camera-aware `min_px_per_m="auto"`, iterate in `draft=True`
+if needed, bake final Color + Normal + ORM once, and inspect renders before showing the owner.
 Incorrect: skip `blender-material-artist` and wire one tiled library photo per material with vertex
-colours because the project has a legacy helper script.
+colours, OR regenerate already-approved project textures and run repeated full 4×2K bakes during
+colour tuning.
 
 ## Before the agent
 
-- **Evaluate textures critically — generate new ones when existing ones do not fit.** Never reuse a
-  library or project texture simply because a file exists under a matching category name ("wood",
-  "stone", "metal"). Inspect each candidate against the asset's art style, era, surface wear, grain
-  scale, and reference images. When existing textures are too smooth, modern, monochrome, or out of
-  style (for example, clean factory planks on a weathered fairytale timber structure), generate
-  dedicated seamless, flat-overcast (zero directional sun shadows, straight-on orthographic) base
-  textures — plus paired relief or carved ornament textures where needed — using the session's image
-  generator. Save reusable style textures in the project's material library or `<asset>/textures/`
-  and inspect every generated image visually before use; regenerate any image that carries painted
-  directional shadows, perspective skew, or visible tiling seams instead of patching it with code.
-- **The asset folder** has `dims.py` with `SCENE`, `CAMERA` (the game camera), and `LIGHT` (the
+- **Reuse owner-approved project style materials first.** Check the project's shared material
+  library (`<project_materials>/<style>/presets.py` or `.json`, plus textures approved on earlier
+  assets of this same game and style). When an owner-approved preset or texture already exists for
+  a role (e.g. weathered timber, planks, fieldstone, forged iron from an earlier approved structure
+  of the same theme), pass it straight to `blender-material-artist` via `load_material_presets()`
+  and `apply_preset()` — do NOT regenerate textures or rediscover shader parameters from scratch.
+- **Evaluate unvetted generic library textures critically — generate new ones only when needed.**
+  Never blindly force an unvetted generic photo library folder ("wood", "stone", "metal") onto an
+  asset whose art style, era, grain scale, or wear does not match. When no approved project style
+  texture exists and generic library textures look too smooth, modern, monochrome, or out of style,
+  generate dedicated seamless, flat-overcast (zero directional sun shadows, straight-on
+  orthographic) base textures using the session's configured image generator. Save reusable style
+  textures into the project's shared material library, inspect every generated image visually
+  before use, and regenerate any faulty image instead of patching it with code.
+- **Promote approved materials into a reusable style preset.** Once the owner approves a new
+  style's first asset, save its curated texture paths and tuned `role_material` parameter dicts in
+  `<project_materials>/<style>/presets.py` (or `.json`) so all following assets in that style reuse
+  them in a single pass.
+- **The asset folder** has `dims.py` with `SCENE`, `CAMERA` (the game camera: `elev`, `az`,
+  `px_per_m`, optional `close_up: True` for first-person / showcase assets), and `LIGHT` (the
   game's own light, read from the project's engine), plus an up-to-date `work/calib.blend` with the
   assembled model and reference views (`detail_only=True` on non-orthographic views). For an asset
   built by one script into `<SCENE>_MODEL`, write `dims.py` with `PARTS = {}` and `save_scene_copy`
   it to `work/calib.blend`.
-- **Right-sized sharpness and engine limits**: bake at >= 500 texels per metre up close using the
-  smallest power-of-two resolution (`512`, `1024`, or `2048`) per set that meets `>= 500 px/m`
-  (`size="auto"` in `BAKE`). Never bake `2048×2048` on tiny props or garments (< 1.5 m²) where
-  `512` or `1024` already delivers 600–900 px/m at 4×–16× less VRAM. For repeated environment kits
-  (fences, rocks, cliff modules, grass), prefer a shared kit material/atlas over unique 2K sets per
-  piece. For medium or large structures where one 2048 atlas would fall below 500 px/m, split the
-  bake into 2–4 role groups (`groups="auto"` or explicit `groups` in `BAKE`) while staying within
-  the engine's per-GLB image cap (e.g. 3 sets × 3 maps = 9 images). Report any real engine limit
-  that forces lower sharpness to the owner with numbers before shipping.
+- **Camera-aware sharpness, fast draft mode, and engine limits**: leave `min_px_per_m="auto"` and
+  `size="auto"` in `BAKE` (with `device="auto"` for Cycles GPU acceleration with CPU fallback).
+  `target_px_per_m()` automatically computes ~3× the target game camera's `px_per_m` clamped to
+  `128..512 px/m` (so a 60 px/m top-down RPG targets ~180 px/m — fitting into 1×1K–2K instead of
+  4×2K at 4× faster bake and 4× less VRAM while staying 3× sharper than screen resolution — while
+  first-person, `close_up: True`, or unspecified cameras target the full `500 px/m`). Never bake
+  `2048×2048` on tiny props or garments (< 1.5 m²) where `512` or `1024` already meets the target.
+  For repeated environment kits, prefer a shared kit material/atlas over unique sets per piece.
+  When tuning new roles, iterate with `draft: True` (`512 px`, `4` samples) and run ONE full-res
+  final bake once colours and roughness pass. Report any real engine limit that forces lower
+  sharpness to the owner with numbers before shipping.
 - **Backface culling (`doubleSided`)**: set `use_backface_culling = True` (`doubleSided: false` in
   glTF) on every closed opaque material (`bake_asset` sets this by default). Set
   `use_backface_culling = False` (`doubleSided: true`) ONLY on thin zero-thickness surfaces such as
@@ -78,13 +91,11 @@ If `blender-material-artist` reports that an existing library texture still read
 or wrong for a role, generate a better seamless base texture in the main session, inspect it, and
 send a follow-up round to the same agent.
 
-A further round goes only to roles or visual defects that failed gates or close-up inspection; stop
-when gates pass and close-ups hold, or after three rounds. Continue the same agent via `SendMessage`
-using its returned agent id so it keeps context on its `materials.py`. The reviewer
-(`subagent_type: "blender-modeling:blender-reviewer"`) runs once on the finished asset, judging both
-geometry and the baked materials (`beauty_3q`, `beauty_back`, `beauty_game`, `beauty_closeup`,
-`matcompare_*`, `game_enlarged`, plus the baked normal/ORM maps) against the reference; its high and
-medium material findings drive one fix round, and low findings go to the owner as a list.
+A further round goes only to roles or visual defects that failed gates or visual inspection; stop
+as soon as gates pass and renders hold (max 2 rounds on `prop`/`standard`, 3 on `hero`). Continue
+the same agent via `SendMessage` using its returned agent id so it keeps context on its
+`materials.py`. When `blender-reviewer` runs (`standard`/`hero` tiers), its camera-calibrated
+qualifying findings drive at most one fix round, and `low` findings go to the owner as a list.
 
 ## Showing the owner
 

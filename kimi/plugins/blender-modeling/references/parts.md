@@ -35,14 +35,15 @@ wrong shared number is reported back, not patched locally.
 
 ```python
 SCENE = "Mill_Post"                       # the asset's scene in Blender
+TIER = "hero"                             # "prop" | "standard" | "hero"
 SIZE = {"x": 10.1, "y": 9.6, "z": 12.7}   # overall extents, metres (optional)
-CAMERA = {"elev": 55, "az": -35, "px_per_m": 6.75}   # the game camera (optional)
-# the game's own light (optional; beauty renders and the game view use it). Transport company:
-# engine sun from azimuth 35 deg at 48 deg = Blender direction _dirv(-35, 48); shadow 0.45 /
-# sin(48) = 0.6055 of white on a surface facing the sun; sky 0.55 on an upward surface
+CAMERA = {"elev": 55, "az": -35, "px_per_m": 6.75}   # the game camera (set close_up=True for FPV/showcase)
+# the game's own light (optional; beauty renders and the game view use it).
 LIGHT = {"sun_az": -35, "sun_el": 48, "sun": 0.6055, "sky": 0.55,
          "sun_color": "#fff3e0", "sky_color": "#cfe0f2", "ground": "#7d7a68"}
 BUDGET_TRIS = 20000
+# Optional project-shared geometry helper modules (loaded automatically by load_dims):
+KIT_LIBS = [r"..\..\_lib\timber.py"]
 
 # shared measurements: attachment points, pivots, axes, heights several parts meet at
 FLOOR = 4.9
@@ -162,10 +163,22 @@ def build(stage="parts"):
     return whole_gates(sc, out, budget_tris=BUDGET_TRIS)
 ```
 
-## Choosing the parts
+## Choosing the parts and reusing project kits
 
-3-8 parts, each a construction unit one agent can hold and one method builds: legs and post,
-crib, body walls, roof, gallery, ladder, sails. Repeats are one part (four sails, six legs).
-Cut where the joints are few and clear, and put the numbers both sides of a joint use in
-dims.py. A part that needs another's finished shape to exist (a roof sitting on wall tops) still
-builds against the shared numbers, not against the neighbour's file.
+Match the part split to the asset's `TIER`:
+- `prop`: **1 part** (`PARTS = {"main": ...}`) — one builder builds the whole prop cleanly without
+  splitting or joint checkers.
+- `standard`: **1–3 cohesive parts** (only split where construction genuinely differs, e.g.
+  `base` + `roof`, or keep 1 part for compact assets like gates, carts, benches).
+- `hero`: **2–5 parts**, each a distinct construction unit one agent can hold and one method builds
+  (repeats like four sails or six legs stay one part).
+
+Cut where the joints are few and clear, and put shared numbers in `dims.py`. Assembly runs
+`check_joints(sc)` automatically inside `whole_gates`; dispatch `blender-joint-checker` only on
+pairs in `failed_pairs` (open gap, floating piece, or inter-part coplanar overlap).
+
+**Project geometry kit (`_lib/`):** store reusable parametric helpers for a game's architectural or
+natural style (e.g. `hewn_log()`, `rough_plank()`, `fieldstone_block()`, `riveted_strap()`,
+`wooden_wheel()`) in `<project_art>/_lib/<theme>.py`. List those paths in `KIT_LIBS` inside
+`dims.py` — `load_dims()` loads them automatically so every part script can call shared builders
+directly instead of recoding standard pieces from scratch.

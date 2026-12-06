@@ -19,8 +19,21 @@ def load_dims(asset_dir):
     become visible to every part script. dims.py holds upper-case names and M() only: a
     lower-case name there would silently replace a helper of the same name."""
     path = os.path.join(asset_dir, "dims.py")
+    globals().pop("KIT_LIBS", None)
     exec(compile(open(path, encoding="utf-8").read(), path, "exec"), globals())
+    for kit_path in globals().get("KIT_LIBS") or ():
+        if kit_path:
+            load_kit(kit_path, base_dir=asset_dir)
     return PARTS
+
+
+def load_kit(path, base_dir=None):
+    """Exec a project-shared reusable geometry library module (e.g. `<project_art>/_lib/timber.py`)
+    into the helpers' globals so every part script in the project can call shared parametric
+    builders (hewn logs, planks, stones, hardware) instead of rewriting them from scratch."""
+    p = path if os.path.isabs(path) or not base_dir else os.path.join(base_dir, path)
+    exec(compile(open(p, encoding="utf-8").read(), p, "exec"), globals())
+    return p
 
 
 def part_coll(sc, pid):
@@ -157,8 +170,75 @@ def whole_gates(sc, out_dir, need=0.90, budget_tris=None):
     out["mesh"] = {k: mesh[k] for k in ("tris_total", "floating", "coplanar", "below")}
     out["fail"] += mesh["fail"]
     out["warn"] = mesh["warn"]
+    if len(PARTS) > 1 and any(s.get("touches") for s in PARTS.values()):
+        out["joints"] = check_joints(sc)
     out["passed"] = not out["fail"]
     return out
+
+
+def check_joints(sc, pad=0.05):
+    """Automated joint pre-check across every touching pair in PARTS: checks nearest surface gap
+    between the pair, floating pieces touching either part, and inter-part coplanar faces.
+    Returns `failed_pairs` so the director dispatches blender-joint-checker only on pairs that
+    actually have a defect instead of checking every pair blindly."""
+    names = model_names(sc)
+    if not names:
+        return {"pairs": {}, "failed_pairs": [], "passed": True}
+    floating_set = {
+        f["object"] for f in floating_parts(names).get("floating", [])
+        if isinstance(f, dict) and "object" in f
+    }
+    pairs, failed, seen = {}, [], set()
+    for a, spec in PARTS.items():
+        for b in spec.get("touches", ()):
+            key = tuple(sorted((a, b)))
+            if key in seen or b not in PARTS:
+                continue
+            seen.add(key)
+            na, nb = part_names(sc, key[0]), part_names(sc, key[1])
+            if not na or not nb:
+                continue
+            (pa, ta), (pb, tb) = _surface(sc, key[0]), _surface(sc, key[1])
+            min_gap = 1e9
+            if pa is not None and pb is not None:
+                for P, tree in ((pa, tb), (pb, ta)):
+                    for p in P:
+                        hit = tree.find_nearest(Vector(p))
+                        if hit[0] is not None and hit[3] < min_gap:
+                            min_gap = hit[3]
+                            if min_gap <= 1e-4:
+                                break
+                    if min_gap <= 1e-4:
+                        break
+            cop = coplanar_overlaps(na + nb, report=200)
+            set_a, set_b = set(na), set(nb)
+            cross_cop = [
+                c for c in cop.get("candidates", [])
+                if len(c.get("objects", [])) == 2 and (
+                    (c["objects"][0] in set_a and c["objects"][1] in set_b)
+                    or (c["objects"][0] in set_b and c["objects"][1] in set_a)
+                )
+            ]
+            pair_float = sorted(floating_set & (set_a | set_b))
+            reasons = []
+            if min_gap > pad:
+                reasons.append(f"open gap {min_gap:.3f} m (> {pad} m)")
+            if pair_float:
+                reasons.append(f"floating objects: {pair_float}")
+            if cross_cop:
+                reasons.append(f"{len(cross_cop)} inter-part coplanar overlaps")
+            label = f"{key[0]}-{key[1]}"
+            ok = not reasons
+            pairs[label] = {
+                "ok": ok,
+                "min_gap_m": round(float(min_gap), 4) if min_gap < 1e8 else None,
+                "coplanar_count": len(cross_cop),
+                "floating": pair_float,
+                "reasons": reasons,
+            }
+            if not ok:
+                failed.append({"a": key[0], "b": key[1], "reasons": reasons})
+    return {"pairs": pairs, "failed_pairs": failed, "passed": not failed}
 
 
 def _surface(sc, pid, sample=4000):

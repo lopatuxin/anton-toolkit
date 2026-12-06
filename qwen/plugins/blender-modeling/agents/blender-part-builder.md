@@ -1,6 +1,6 @@
 ---
 name: blender-part-builder
-description: Builds one part of a Blender asset (sails, roof, legs, a wall) from its blockout through forms, detail and geometric finish to its measured gates, in a Blender without a window, while the rest of the asset stands as blockout or built parts. Dispatched by the blender-modeling skill's parts workflow, one agent per part, several at once; not for whole assets, materials or export. Runs autonomously, one-shot, no dialog.
+description: Builds one part (or a whole single-part prop/compact asset) of a Blender asset from its blockout through forms, detail and geometric finish to its measured gates, in a Blender without a window, reusing shared project geometry kits when present. Dispatched by the blender-modeling skill's parts workflow; not for materials or export. Runs autonomously, one-shot, no dialog.
 tools:
   - read_file
   - write_file
@@ -37,19 +37,23 @@ The helpers are documented in their docstrings in `PLUGIN_ROOT/scripts/`.
    yet, write it first — the blockout's masses for this part under your part's own object
    names (blockout objects are named `<prefix>_blk_...`; a reused name raises). Look at `compare_<view>.png` and `diff_<view>.png` in
    your output folder: red is model only, blue is reference only.
-2. Forms: no stack of boxes. The blockout becomes the real construction — loft between measured
-   sections, revolve a profile, extrude a traced outline, boards with real thickness and gaps
-   over a frame, logs that overlap course by course. Envelope on the clearest view first, then
-   the cross-section. Measure on the reference before building: read pixel positions off the
-   image and convert with the view's pixels per metre; the direction of a long part (a sail, a
-   leg, a beam) is the principal axis of its pixels, not the line between its corners.
-3. Detail: openings cut whole, real thickness on every plate and board, gaps where real things
-   have gaps, every silhouette and close-up detail the real object has — while staying strictly
-   within the part's share of `BUDGET_TRIS` in `dims.py`. Match cylinder/profile segment counts to
-   physical radius (4–6 sides for cords/straps/twigs < 3 cm, 6–10 for posts/rails/limbs 3–15 cm,
-   10–16 for logs/barrels/pillars), delete permanently sealed or buried faces, and leave fine
-   surface relief (weave, bark cracks, chisel marks, rock pores) to the baked normal map instead of
-   subdividing small or repeated meshes into thousands of triangles.
+2. Forms & project reuse: check whether `dims.py` loads shared project geometry kits (`KIT_LIBS`)
+   or sibling helpers for standard elements (hewn logs, rough planks, stones, hardware, wheels) —
+   call those shared builders first instead of recoding them from scratch. No stack of boxes: the
+   blockout becomes real construction — loft between measured sections, revolve a profile, extrude
+   a traced outline, boards with real thickness and gaps over a frame, logs that overlap course by
+   course. Envelope on the clearest view first, then the cross-section. Measure on the reference
+   before building: read pixel positions off the image and convert with the view's pixels per
+   metre; the direction of a long part (a sail, a leg, a beam) is the principal axis of its pixels,
+   not the line between its corners.
+3. Detail (calibrated to the game's camera): openings cut whole, real thickness on every plate and
+   board, gaps where real things have gaps, clean silhouettes readable at the target game's viewing
+   distance (`CAMERA` in `dims.py`) — while staying strictly within the part's share of
+   `BUDGET_TRIS`. Match cylinder/profile segment counts to physical radius (4–6 sides for
+   cords/straps/twigs < 3 cm, 6–10 for posts/rails/limbs 3–15 cm, 10–16 for logs/barrels/pillars),
+   delete permanently sealed or buried faces, and leave fine surface relief (weave, bark cracks,
+   chisel marks, rock pores) to the baked normal map instead of subdividing small or repeated
+   meshes into thousands of triangles.
 4. Finish the geometry: `add_bevel` (1–2 segments on small/repeated props, 2–3 only on large hero
    silhouettes, angle-limited) and `finish_shading` on hard pieces, with outward-facing normals.
    Materials only by role through `M(role)` from dims.py, with the roles it defines — the look of a
@@ -58,8 +62,10 @@ The helpers are documented in their docstrings in `PLUGIN_ROOT/scripts/`.
 
 The loop inside every step: one focused change to your file, rerun, read the numbers, locate the
 largest deviation on the compare and diff pictures, write it as a measurement ("lattice 0.3 m
-too short at the tip", "leg 4° too steep"), fix that one, repeat. A picture only locates the next
-fix; the numbers decide. No verdict words about your own work.
+too short at the tip", "leg 4° too steep"), fix that one, repeat. Stop as soon as every gate passes
+(`passed: true`) and the compare sheet shows clean construction — do not spend extra iterations
+chasing 0.98 overlap when the part's gate (0.85–0.90) is already met. A picture only locates the
+next fix; the numbers decide. No verdict words about your own work.
 
 Before explaining why a gate misses, measure: split your box into smaller `regions` through a
 check.py and see where the missing pixels are. In the first test the explanation came first ("the

@@ -573,6 +573,87 @@ def role_material(name, color=None, lib=None, scale=1.6, contrast=1.0, rough=(0.
     return m
 
 
+# PRESETS & CAMERA-AWARE SHARPNESS
+
+def load_material_presets(path):
+    """Load an owner-approved project material style preset library from `.json` or `.py`
+    (a Python preset file defines `PRESETS = {role: {kwarg: value, ...}}`). Relative `lib` paths
+    inside presets resolve against the preset file's folder."""
+    base_dir = os.path.dirname(os.path.abspath(path))
+    if path.lower().endswith(".json"):
+        import json
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    else:
+        ns = {"__file__": path, "PRESET_DIR": base_dir}
+        exec(compile(open(path, encoding="utf-8").read(), path, "exec"), ns)
+        raw = ns.get("PRESETS", {})
+    out = {}
+    for role, cfg in raw.items():
+        item = dict(cfg)
+        lib = item.get("lib")
+        if isinstance(lib, str) and lib and not os.path.isabs(lib):
+            item["lib"] = os.path.normpath(os.path.join(base_dir, lib))
+        out[role] = item
+    return out
+
+
+def apply_preset(name, preset, **overrides):
+    """Rebuild material `name` from an approved project preset dict via `role_material()`, merging
+    any per-asset overrides (nested dict keys like `edge_wear`, `crevice`, `moss` merge cleanly)."""
+    merged = {}
+    for k, v in dict(preset).items():
+        merged[k] = dict(v) if isinstance(v, dict) else v
+    for k, v in overrides.items():
+        if isinstance(v, dict) and isinstance(merged.get(k), dict):
+            merged[k].update(v)
+        else:
+            merged[k] = v
+    return role_material(name, **merged)
+
+
+def target_px_per_m(camera=None, override=None):
+    """Resolve baked texel density (px/m) from the target game's CAMERA when `override` is None
+    or 'auto'. Gives ~3x screen density clamped to 128..512 px/m for top-down/isometric/strategy
+    cameras, and 500 px/m for first-person / close-up / unspecified cameras."""
+    if override is not None and override != "auto":
+        return float(override)
+    cam = camera if isinstance(camera, dict) else {}
+    if cam.get("close_up") or cam.get("fpv"):
+        return 500.0
+    cam_ppm = cam.get("px_per_m")
+    if cam_ppm is None or float(cam_ppm) <= 0:
+        return 500.0
+    return float(max(128, min(512, int(round(float(cam_ppm) * 3.0)))))
+
+
+def _configure_cycles_device(cs, device="auto"):
+    """Select Cycles GPU when available and requested ('auto' or 'GPU'), falling back safely to CPU."""
+    if str(device).upper() == "CPU":
+        cs.cycles.device = 'CPU'
+        return 'CPU'
+    try:
+        addon = bpy.context.preferences.addons.get("cycles")
+        if addon is not None:
+            cprefs = addon.preferences
+            for backend in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+                try:
+                    cprefs.compute_device_type = backend
+                    cprefs.get_devices()
+                    gpus = [d for d in cprefs.devices if d.type == backend]
+                    if gpus:
+                        for d in cprefs.devices:
+                            d.use = (d.type == backend)
+                        cs.cycles.device = 'GPU'
+                        return f'GPU:{backend}'
+                except Exception:
+                    continue
+    except Exception:
+        pass
+    cs.cycles.device = 'CPU'
+    return 'CPU'
+
+
 # BAKE
 
 def _uv_stats(me, layer, face_indices=None):
@@ -734,19 +815,19 @@ def _make_subset_mesh(src_obj, keep_slot_set, name):
 
 def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, normal=True,
                ao=True, ao_samples=16, ao_dist=0.85, ao_floor_z=0.0,
-               groups="auto", min_px_per_m=500, max_sets=4, backface_culling=True):
+               groups="auto", min_px_per_m="auto", max_sets=4, backface_culling=True,
+               draft=False, device="auto"):
     """Bake the asset into the copy that ships: one mesh (modifiers applied, world space), one UV
     map ("bake") per bake set packed to fill [0, 1], and 1..max_sets baked PBR materials each
     carrying Color + Tangent Normal + ORM (R baked Cycles AO, G varied Roughness, B Metallic)
     wired the way the glTF 2.0 exporter understands.
 
-    When `size="auto"` (default), each group bakes at the smallest power-of-two in (512, 1024,
-    2048) that reaches `min_px_per_m` for its packed UV fill and world area, avoiding wasted 2K
-    maps on small props while keeping close-ups sharp. When `groups="auto"` (default), a small
-    asset bakes into 1 atlas (3 images), while a medium or large asset whose single 2K atlas would
-    fall below `min_px_per_m` automatically splits into 2..`max_sets` balanced 2K sets.
-    `backface_culling=True` (default) exports closed opaque materials with glTF `doubleSided: false`.
-    Cross-set Cycles AO sees the entire asset via sibling occluder geometry so joints stay dark."""
+    When `min_px_per_m="auto"` (default), target sharpness adapts to the game's `CAMERA` via
+    `target_px_per_m()` (~3x screen density clamped 128..512 px/m, or 500 px/m for first-person /
+    close-up / unspecified cameras). When `size="auto"` (default), each group bakes at the smallest
+    power-of-two in (512, 1024, 2048) that meets the target sharpness. When `draft=True`, resolution
+    caps at 512 px and sample counts drop to 4 for fast look-dev iterations before one final bake.
+    `device="auto"` uses Cycles GPU when available with automatic CPU fallback."""
     if not bpy.app.background:
         raise RuntimeError("bake_asset runs in a Blender without a window (run_parts.py), never in the live one")
     os.makedirs(out_dir, exist_ok=True)
@@ -757,8 +838,13 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
     uv = me.uv_layers.get("bake") or me.uv_layers.new(name="bake")
     me.uv_layers.active = uv
 
+    resolved_ppm = target_px_per_m(globals().get("CAMERA"), min_px_per_m)
+    eff_samples = min(int(samples), 4) if draft else int(samples)
+    eff_ao_samples = min(int(ao_samples), 4) if draft else int(ao_samples)
     cap_size = 2048 if size == "auto" else int(size)
-    group_list = _partition_groups(obj, groups, cap_size, min_px_per_m, max_sets)
+    if draft:
+        cap_size = min(cap_size, 512)
+    group_list = _partition_groups(obj, groups, cap_size, resolved_ppm, max_sets)
     multi = len(group_list) > 1
 
     cs, vl = bpy.context.scene, bpy.context.view_layer
@@ -770,6 +856,7 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
     set_reports = {}
     all_paths = {}
     total_area_uv, total_world = 0.0, 0.0
+    used_device = 'CPU'
 
     # Prepare temporary ground plane + white AO world for real Cycles AO pass
     # Hide all existing scene objects from Cycles render during bake so source parts & `obj`
@@ -781,7 +868,7 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
     w_ao = None
     try:
         r.engine = 'CYCLES'
-        cs.cycles.device = 'CPU'
+        used_device = _configure_cycles_device(cs, device)
         if ao:
             w_ao = bpy.data.worlds.new(f"{name}_bake_ao_world")
             w_ao.use_nodes = True
@@ -854,11 +941,12 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
                     use_metal = bool(metal)
 
                 g_area, g_world = _uv_stats(t_me, "bake")
-                if size == "auto":
-                    target_ppm = float(min_px_per_m or 500)
+                if draft:
+                    g_size = min(cap_size, 512)
+                elif size == "auto":
                     g_size = 2048
                     if g_world > 0 and g_area > 0:
-                        need = target_ppm / math.sqrt(g_area / g_world)
+                        need = resolved_ppm / math.sqrt(g_area / g_world)
                         for cand in (512, 1024, 2048):
                             if cand >= need:
                                 g_size = cand
@@ -866,19 +954,31 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
                 else:
                     g_size = int(size)
 
+                def _run_bake(fn, *fargs):
+                    nonlocal used_device
+                    try:
+                        fn(*fargs)
+                    except RuntimeError:
+                        if cs.cycles.device == 'GPU':
+                            cs.cycles.device = 'CPU'
+                            used_device = 'CPU(fallback)'
+                            fn(*fargs)
+                        else:
+                            raise
+
                 prefix = f"{name}_{g_name}" if multi else name
                 imgs = {}
                 passes = [("color", "Base Color", False), ("rough", "Roughness", True)] + ([("metal", "Metallic", True)] if use_metal else [])
                 for key, socket, is_data in passes:
                     img = bpy.data.images.new(f"{prefix}_{key}", g_size, g_size, alpha=False)
                     img.colorspace_settings.is_data = is_data
-                    _bake_pass(cs, target, img, socket, samples if key == "color" else max(4, samples // 2))
+                    _run_bake(_bake_pass, cs, target, img, socket, eff_samples if key == "color" else max(4, eff_samples // 2))
                     imgs[key] = img
 
                 if normal:
                     n_img = bpy.data.images.new(f"{prefix}_normal", g_size, g_size, alpha=False)
                     n_img.colorspace_settings.is_data = True
-                    _bake_native_pass(cs, target, n_img, 'NORMAL', max(4, samples // 2))
+                    _run_bake(_bake_native_pass, cs, target, n_img, 'NORMAL', max(4, eff_samples // 2))
                     imgs["normal"] = n_img
 
                 if ao and w_ao is not None:
@@ -886,7 +986,7 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
                     cs.world = w_ao
                     a_img = bpy.data.images.new(f"{prefix}_ao", g_size, g_size, alpha=False)
                     a_img.colorspace_settings.is_data = True
-                    _bake_native_pass(cs, target, a_img, 'AO', ao_samples)
+                    _run_bake(_bake_native_pass, cs, target, a_img, 'AO', eff_ao_samples)
                     cs.world = prev_w
                     imgs["ao"] = a_img
 
@@ -1031,8 +1131,11 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
         "set_count": len(set_reports),
         "uv_fill": avg_fill,
         "px_per_m": min_ppm,
+        "target_px_per_m": resolved_ppm,
         "vram_mb": vram_mb,
         "tris": len(me.loop_triangles),
+        "draft": bool(draft),
+        "device": used_device,
     }
 
 

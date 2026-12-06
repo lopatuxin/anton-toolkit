@@ -1,10 +1,10 @@
 export const meta = {
   name: 'blender-parts',
-  description: 'Части модели Blender: строитель Opus на каждую часть, все параллельно в Blender без окна, затем стыки соседних частей и ревьюер по образцу',
+  description: 'Части модели Blender: строители на 1–5 частей параллельно в Blender без окна, точечная проверка только проблемных стыков и ревьюер по образцу',
   phases: [
-    { title: 'Части', detail: 'строитель на часть, все параллельно' },
-    { title: 'Стыки', detail: 'пары соседних частей, по одной' },
-    { title: 'Ревью', detail: 'свежий взгляд: образец против модели' },
+    { title: 'Части', detail: 'строитель на часть (1–5 частей), параллельно' },
+    { title: 'Стыки', detail: 'только проблемные пары по итогам check_joints' },
+    { title: 'Ревью', detail: 'свежий взгляд с учётом камеры игры' },
   ],
 }
 
@@ -13,10 +13,8 @@ export const meta = {
 //   blender   absolute path of blender.exe
 //   scripts   absolute path of the plugin's scripts folder (run_parts.py, review_sheets.py)
 //   round     round number: outputs go to <asset>\work\r<round>\<part | joints | review>
-//   parts     [{ id, notes }] — parts to build this round; notes: the director's and the
-//             reviewer's findings for this part, to apply
-//   joints    [{ a, b }] — touching pairs to check after the builders (only pairs with a part
-//             built this round)
+//   parts     [{ id, notes }] — parts to build this round (1 part for props/compact assets, 2-5 for larger ones)
+//   joints    [{ a, b }] — optional; pass ONLY pairs flagged by check_joints() or showing a visible seam defect
 //   review    true — run the reviewer on the whole asset at the end
 
 const a = args || {}

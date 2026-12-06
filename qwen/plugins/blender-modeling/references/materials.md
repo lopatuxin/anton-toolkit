@@ -8,14 +8,15 @@ into crisp texture sets the game renders identically.
 
 Four principles decide the method:
 
-- **Evaluate texture fit — never force a generic library photo.** Do not reuse an existing library
-  or project texture solely because a folder matches the category name ("wood", "stone", "metal").
-  Judge every candidate against the asset's art style, era, grain scale, and reference images.
-  Clean modern factory boards from a generic library make a weathered fairytale structure look flat
-  and plastic. Whenever existing textures do not fit the target look, generate dedicated seamless,
-  flat-overcast (zero directional sun shadows, straight-on orthographic) base textures — plus
-  paired relief or carved-ornament maps when needed — via the image generator, inspect every image
-  visually before use, and regenerate any faulty image instead of patching it with code.
+- **Reuse owner-approved project style materials first; evaluate unvetted library photos
+  critically.** Check `<project_materials>/<style>/presets.py` (or `.json`) and textures approved on
+  earlier assets of the same game and style first. When an approved preset exists for a role, call
+  `load_material_presets()` + `apply_preset()` directly instead of regenerating textures or
+  re-tuning from scratch. Only generate dedicated seamless, flat-overcast base textures when a role
+  is new to the style or when an unvetted generic library photo looks too clean, modern, or out of
+  style. After the owner approves the first asset of a new style, save its textures and tuned
+  `role_material` parameters into `<project_materials>/<style>/presets.py` for reuse across all
+  future assets of that style.
 - **Keep natural colour variety — never flatten textures to monochrome.** `role_material()` preserves
   the base texture's multi-tone hues (`preserve_color=True`) instead of passing it through
   `RGBToBW` and multiplying by one flat tint. Neighbouring boards, logs, and stones also vary in
@@ -29,15 +30,17 @@ Four principles decide the method:
   flat roughness value), and real `NormalMap` + `Bump` relief. Artists can also attach custom
   Blender nodes directly to `m.node_tree` (hammered Voronoi iron, fire-scorch plumes, carved
   ornament relief, rain streaks) before baking.
-- **Bake Color + Tangent Normal + true ORM at right-sized resolution (>= 500 px/m).**
+- **Bake Color + Tangent Normal + true ORM at camera-aware resolution (`min_px_per_m="auto"`).**
   `bake_asset()` bakes all three maps — albedo, OpenGL tangent-space normal map, and packed ORM
   (`R` = raytraced Cycles AO, `G` = varied Roughness, `B` = Metallic) — wired cleanly for glTF 2.0
-  with `use_backface_culling = True` (`doubleSided: false`) on closed opaque materials. Use
-  `size="auto"` (default) so tiny props and garments bake at `512` or `1024` (hitting 600–900 px/m
-  at 4×–16× less VRAM instead of wasting 2K maps), medium props bake into one 1K–2K set, and large
-  structures auto-split (`groups="auto"` or explicit `groups`) into 2–4 balanced 2K sets while
-  respecting engine image limits (e.g. 3 sets × 3 maps = 9 images). Cross-set Cycles AO keeps the
-  rest of the asset as sibling occluders so joints between sets darken seamlessly. Set
+  with `use_backface_culling = True` (`doubleSided: false`) on closed opaque materials. Leave
+  `min_px_per_m="auto"` (default): `target_px_per_m()` derives ~3× the target game camera's
+  `px_per_m` clamped to `128..512 px/m` (e.g. `180 px/m` for a 60 px/m top-down RPG, avoiding
+  wasteful 4×2K splits when 1×1K–2K already gives 3× screen sharpness), and uses `500 px/m` for
+  first-person, `close_up: True`, or unspecified cameras. `size="auto"` picks the smallest
+  power-of-two (`512`/`1024`/`2048`) per group that hits the target. Use `draft: True` (`512 px`,
+  `4` samples, skips GLB export) during rapid look-dev iterations, then switch `draft: False` for
+  one clean final bake. `device="auto"` uses Cycles GPU when available with safe CPU fallback. Set
   `backface_culling=False` (`doubleSided: true`) ONLY for thin alpha-cutout foliage/grass cards or
   open cloth rims.
 
@@ -60,33 +63,32 @@ operators require the file's active scene and edit mode.
 ## materials.py
 
 ```python
-LIB = r"C:\projects\kuznya-mirov\art\byliny\materials"
+LIB = r"<project_materials>/<style>"
+PRESETS = load_material_presets(LIB + r"\presets.py")  # when an approved style preset exists
 BAKE = {
-    "size": "auto",          # smallest power-of-two (512 / 1024 / 2048) hitting >= min_px_per_m
+    "size": "auto",          # smallest power-of-two (512 / 1024 / 2048) hitting target px/m
     "samples": 16,
     "normal": True,
     "ao": True,
     "ao_samples": 16,
     "ao_dist": 0.85,
-    "groups": "auto",        # or {"roof": ["plank"], "walls": ["log", "timber"], "details": ["stone", "iron", "rope"]}
-    "min_px_per_m": 500,
+    "groups": "auto",
+    "min_px_per_m": "auto",  # derives from CAMERA (~3x game px/m, 128..512, or 500 for FPV/close_up)
     "max_sets": 4,
     "backface_culling": True,
+    "draft": False,          # set True while iterating colour/roughness (512px / 4 samples), False for final
+    "device": "auto",        # GPU when available, safe CPU fallback
 }
 
 def apply(sc, names):
     piece_uv(names, preserve_objects=("FW_windlass_rope",), seed=11)
     tone = piece_tone(names, spread=5.5, warm_spread=0.05, seed=7, ground_dark=0.22, ground_h=1.1,
                       shade_from=["FW_roof_planks"], shade_dark=0.18)
-    role_material("Byliny_FarmsteadWell_log", "#9a744e", lib=LIB + r"\aged_oak_logs", scale=1.8,
-                  contrast=1.12, tint_strength=0.35, rough=(0.78, 0.94), variation=0.15,
-                  edge_wear={"color": "#caa97e", "amount": 0.30, "rough_delta": -0.08},
-                  crevice={"color": "#1a130c", "amount": 0.55, "dist": 0.35, "rough_boost": 0.10},
-                  moss={"color": "#3d4e1e", "height": 0.75, "up_weight": 0.35, "crevice_weight": 0.55, "amount": 0.65})
-    role_material("Byliny_FarmsteadWell_iron", "#484a4f", lib=LIB + r"\forged_iron", scale=0.55,
-                  metal=0.68, rough=(0.38, 0.68), tint_strength=0.25,
-                  edge_wear={"color": "#9ca2aa", "amount": 0.45, "rough_delta": -0.18},
-                  crevice={"color": "#2b1910", "amount": 0.50, "dist": 0.18, "rough_boost": 0.22})
+    # Reuse approved project style presets directly (with optional per-asset tweaks):
+    apply_preset("Asset_log", PRESETS["log"], moss={"height": 0.75})
+    apply_preset("Asset_iron", PRESETS["iron"])
+    # Or build a brand-new role from scratch via role_material(...):
+    # role_material("Asset_new_role", "#9a744e", lib=LIB + r"\new_tex", scale=1.8, ...)
     return tone
 ```
 
@@ -140,10 +142,11 @@ What reads both up close and at game size:
 - Each bake set writes `<prefix>_color.png`, `<prefix>_normal.png`, and `<prefix>_orm.png`
   (`R` = Cycles AO, `G` = Roughness, `B` = Metallic) and packs into a clean glTF 2.0 material with
   only `"bake"` (`TEXCOORD_0`) and zero `COLOR_0`.
-- Size by close-up sharpness without wasting VRAM: `size="auto"` picks the smallest power-of-two
-  (`512`, `1024`, or `2048`) that reaches >= 500 px/m (512px set ≈ 4 MB RGBA / 1 MB BC7; 1024px set
-  ≈ 16 MB RGBA / 4 MB BC7; 2048px set ≈ 64 MB RGBA / 16 MB BC7; report both `px_per_m` and VRAM).
-  Stay within the project's per-GLB image cap and share kit textures across repeated modular pieces.
+- Size by camera-aware sharpness without wasting VRAM: `min_px_per_m="auto"` and `size="auto"` pick
+  the smallest power-of-two (`512`, `1024`, or `2048`) that reaches `target_px_per_m(CAMERA)`
+  (512px set ≈ 4 MB RGBA / 1 MB BC7; 1024px set ≈ 16 MB RGBA / 4 MB BC7; 2048px set ≈ 64 MB RGBA /
+  16 MB BC7; report both `px_per_m`, `target_px_per_m`, and VRAM). Stay within the project's per-GLB
+  image cap and share kit textures across repeated modular pieces.
 - Export with `export_glb(obj, path, scene, vertex_color="NONE")`, then verify `glb_report`:
   `baseColorTexture`, `normalTexture`, `metallicRoughnessTexture`, and `occlusionTexture` present on
   every baked material, `doubleSided: false` on closed opaque meshes (`doubleSided: true` only on
