@@ -25,7 +25,7 @@ result["warn"] = ([f"{m.name}: {m['bm_warn']}" for m in _used if "bm_warn" in m]
 _bake = dict(globals().get("BAKE", {}))
 _baked = bake_asset(
     sc, _names, OUT, SCENE,
-    size=_bake.get("size", 2048),
+    size=_bake.get("size", "auto"),
     samples=_bake.get("samples", 16),
     metal=_bake.get("metal"),
     normal=_bake.get("normal", True),
@@ -36,6 +36,7 @@ _baked = bake_asset(
     groups=_bake.get("groups", "auto"),
     min_px_per_m=_bake.get("min_px_per_m", 500),
     max_sets=_bake.get("max_sets", 4),
+    backface_culling=_bake.get("backface_culling", True),
 )
 result["bake"] = _baked
 if _baked["px_per_m"] < _bake.get("min_px_per_m", 500):

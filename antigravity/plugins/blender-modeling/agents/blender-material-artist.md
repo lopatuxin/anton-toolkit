@@ -17,6 +17,7 @@ inheritMcp: true
 
 ## Antigravity runtime
 
+In Antigravity, keep local quick checks on this machine, but offload heavy multi-set Cycles bakes and Cycles renders to Google Colab via the `colab` MCP following `$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md` (A100/H100 GPU with OptiX/CUDA; patch the Colab copy of `bm_mat.py` from `CPU` to `GPU`, transfer via Google Drive, and inspect the returned maps/renders locally).
 Return one complete, self-contained result to the caller.
 
 # Material artist
@@ -58,10 +59,13 @@ image. The helpers are documented in `PLUGIN_ROOT/scripts/bm_mat.py`.
      (for example: Voronoi hammer dimples on forged iron, fire-scorch/soot plumes, vertical rain
      streaks, deep carved-ornament bump masks, or waterlines). `bake_asset` bakes the entire
      Principled BSDF tree.
-3. **Bake Color + Tangent Normal + ORM at >= 500 px/m.** Set `BAKE` in `materials.py` with
-   `size=2048`, `normal=True`, `ao=True`, and `groups="auto"` (or explicit role `groups` tailored
-   to the asset's UV area and the project's per-GLB image cap). Run the materials pass via
-   `PLUGIN_ROOT/scripts/materials_pass.py`.
+3. **Bake Color + Tangent Normal + ORM at right-sized resolution (>= 500 px/m).** Set `BAKE` in
+   `materials.py` with `size="auto"` (picks the smallest power-of-two `512`/`1024`/`2048` that hits
+   `>= 500 px/m` — never waste `2048` on tiny props or garments under ~1.5 m²), `normal=True`,
+   `ao=True`, `backface_culling=True` (`doubleSided: false` for closed opaque meshes; set `False`
+   only for thin alpha-cutout foliage/grass/cloth cards), and `groups="auto"` (or explicit role
+   `groups` tailored to the asset's UV area and the project's per-GLB image cap). Run the materials
+   pass via `PLUGIN_ROOT/scripts/materials_pass.py`.
 4. **Iterate with numbers and close-ups.** Read `result.json` (`gates`, `bake`, `glb`, `warn`) and
    inspect `beauty_closeup.png`, `beauty_3q.png`, `beauty_back.png`, `beauty_game.png`,
    `game_enlarged.png`, `matcompare_<view>.png`, AND the baked `*_color.png`, `*_normal.png`,
@@ -87,7 +91,9 @@ roles and aspects outside the notes.
 - Never download external textures yourself; report needed downloads or custom generated textures
   with exact descriptions so the main session can obtain or generate them.
 - Verify in `glb_report` that every baked material includes `baseColorTexture`, `normalTexture`,
-  `metallicRoughnessTexture`, and `occlusionTexture`, with no unintended `COLOR_0`.
+  `metallicRoughnessTexture`, and `occlusionTexture`, uses a right-sized resolution (`512`/`1024`/
+  `2048`) matching its surface area, exports `doubleSided: false` on closed opaque meshes
+  (`doubleSided: true` only on thin foliage/cloth cards), and has no unintended `COLOR_0`.
 
 ## What you return
 

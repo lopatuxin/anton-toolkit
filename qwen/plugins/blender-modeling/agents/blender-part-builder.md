@@ -44,12 +44,17 @@ The helpers are documented in their docstrings in `PLUGIN_ROOT/scripts/`.
    image and convert with the view's pixels per metre; the direction of a long part (a sail, a
    leg, a beam) is the principal axis of its pixels, not the line between its corners.
 3. Detail: openings cut whole, real thickness on every plate and board, gaps where real things
-   have gaps, every detail the real object has at the closest view the owner looks from; the
-   game camera is never a reason to leave one out or to cut round segments.
-4. Finish the geometry: `add_bevel` (small, 2-3 segments, angle-limited) and `finish_shading`
-   on hard pieces. Materials only by role through `M(role)` from dims.py, with the roles it
-   defines — the look of a role is the director's materials step, not yours. A role you need
-   that dims.py lacks (light end grain of log ends) goes into `questions`.
+   have gaps, every silhouette and close-up detail the real object has — while staying strictly
+   within the part's share of `BUDGET_TRIS` in `dims.py`. Match cylinder/profile segment counts to
+   physical radius (4–6 sides for cords/straps/twigs < 3 cm, 6–10 for posts/rails/limbs 3–15 cm,
+   10–16 for logs/barrels/pillars), delete permanently sealed or buried faces, and leave fine
+   surface relief (weave, bark cracks, chisel marks, rock pores) to the baked normal map instead of
+   subdividing small or repeated meshes into thousands of triangles.
+4. Finish the geometry: `add_bevel` (1–2 segments on small/repeated props, 2–3 only on large hero
+   silhouettes, angle-limited) and `finish_shading` on hard pieces, with outward-facing normals.
+   Materials only by role through `M(role)` from dims.py, with the roles it defines — the look of a
+   role is the director's materials step, not yours. A role you need that dims.py lacks (light end
+   grain of log ends) goes into `questions`.
 
 The loop inside every step: one focused change to your file, rerun, read the numbers, locate the
 largest deviation on the compare and diff pictures, write it as a measurement ("lattice 0.3 m

@@ -52,11 +52,19 @@ colours because the project has a legacy helper script.
   assembled model and reference views (`detail_only=True` on non-orthographic views). For an asset
   built by one script into `<SCENE>_MODEL`, write `dims.py` with `PARTS = {}` and `save_scene_copy`
   it to `work/calib.blend`.
-- **Target sharpness and engine limits**: bake at >= 500 texels per metre up close. For medium or
-  large structures where a single 2048 atlas would fall below 500 px/m, split the bake into 2–4
-  role groups (`groups="auto"` or explicit `groups` in `BAKE`) while staying within the engine's
-  per-GLB image cap (e.g. 3 sets x 3 maps = 9 images). Report any real engine limit that forces
-  lower sharpness to the owner with numbers before shipping.
+- **Right-sized sharpness and engine limits**: bake at >= 500 texels per metre up close using the
+  smallest power-of-two resolution (`512`, `1024`, or `2048`) per set that meets `>= 500 px/m`
+  (`size="auto"` in `BAKE`). Never bake `2048×2048` on tiny props or garments (< 1.5 m²) where
+  `512` or `1024` already delivers 600–900 px/m at 4×–16× less VRAM. For repeated environment kits
+  (fences, rocks, cliff modules, grass), prefer a shared kit material/atlas over unique 2K sets per
+  piece. For medium or large structures where one 2048 atlas would fall below 500 px/m, split the
+  bake into 2–4 role groups (`groups="auto"` or explicit `groups` in `BAKE`) while staying within
+  the engine's per-GLB image cap (e.g. 3 sets × 3 maps = 9 images). Report any real engine limit
+  that forces lower sharpness to the owner with numbers before shipping.
+- **Backface culling (`doubleSided`)**: set `use_backface_culling = True` (`doubleSided: false` in
+  glTF) on every closed opaque material (`bake_asset` sets this by default). Set
+  `use_backface_culling = False` (`doubleSided: true`) ONLY on thin zero-thickness surfaces such as
+  alpha-cutout foliage/grass cards or open cloth edges.
 - **The brief's MATERIALS** line names each role's look; where it does not, the reference decides.
 
 ## The agent
@@ -95,4 +103,6 @@ deviations as numbers in plain Russian, the baked sharpness (`px/m`), and video 
 Export the baked copy with `export_glb(obj, path, scene, vertex_color="NONE")` (or the project's
 exporter with the same settings), then run `glb_report`: every baked material carries
 `baseColorTexture`, `normalTexture`, `metallicRoughnessTexture`, and `occlusionTexture`, with
-`TEXCOORD_0` and no `COLOR_0` or `COLOR_1`. Never use the exporter's default vertex-colour setting.
+right-sized texture dimensions (`512`/`1024`/`2048` matching surface area), `doubleSided: false` on
+closed opaque meshes (`doubleSided: true` only on thin foliage/cloth cards), `TEXCOORD_0` and no
+`COLOR_0` or `COLOR_1`. Never use the exporter's default vertex-colour setting.

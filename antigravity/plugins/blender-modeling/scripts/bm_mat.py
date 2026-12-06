@@ -732,19 +732,20 @@ def _make_subset_mesh(src_obj, keep_slot_set, name):
     return o
 
 
-def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, normal=True,
+def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, normal=True,
                ao=True, ao_samples=16, ao_dist=0.85, ao_floor_z=0.0,
-               groups="auto", min_px_per_m=500, max_sets=4):
+               groups="auto", min_px_per_m=500, max_sets=4, backface_culling=True):
     """Bake the asset into the copy that ships: one mesh (modifiers applied, world space), one UV
     map ("bake") per bake set packed to fill [0, 1], and 1..max_sets baked PBR materials each
     carrying Color + Tangent Normal + ORM (R baked Cycles AO, G varied Roughness, B Metallic)
     wired the way the glTF 2.0 exporter understands.
 
-    When `groups="auto"` (default), a small asset bakes into 1 atlas (3 images), while a medium
-    or large asset whose single atlas would fall below `min_px_per_m` automatically splits into
-    2..`max_sets` balanced 2K sets so close-up detail stays crisp (while keeping total images
-    compact, e.g. <= 12). Pass explicit `groups={"roof": ["plank"], ...}` for semantic splits,
-    or `groups=None` to force 1 single atlas.
+    When `size="auto"` (default), each group bakes at the smallest power-of-two in (512, 1024,
+    2048) that reaches `min_px_per_m` for its packed UV fill and world area, avoiding wasted 2K
+    maps on small props while keeping close-ups sharp. When `groups="auto"` (default), a small
+    asset bakes into 1 atlas (3 images), while a medium or large asset whose single 2K atlas would
+    fall below `min_px_per_m` automatically splits into 2..`max_sets` balanced 2K sets.
+    `backface_culling=True` (default) exports closed opaque materials with glTF `doubleSided: false`.
     Cross-set Cycles AO sees the entire asset via sibling occluder geometry so joints stay dark."""
     if not bpy.app.background:
         raise RuntimeError("bake_asset runs in a Blender without a window (run_parts.py), never in the live one")
@@ -756,7 +757,8 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
     uv = me.uv_layers.get("bake") or me.uv_layers.new(name="bake")
     me.uv_layers.active = uv
 
-    group_list = _partition_groups(obj, groups, size, min_px_per_m, max_sets)
+    cap_size = 2048 if size == "auto" else int(size)
+    group_list = _partition_groups(obj, groups, cap_size, min_px_per_m, max_sets)
     multi = len(group_list) > 1
 
     cs, vl = bpy.context.scene, bpy.context.view_layer
@@ -851,17 +853,30 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
                 else:
                     use_metal = bool(metal)
 
+                g_area, g_world = _uv_stats(t_me, "bake")
+                if size == "auto":
+                    target_ppm = float(min_px_per_m or 500)
+                    g_size = 2048
+                    if g_world > 0 and g_area > 0:
+                        need = target_ppm / math.sqrt(g_area / g_world)
+                        for cand in (512, 1024, 2048):
+                            if cand >= need:
+                                g_size = cand
+                                break
+                else:
+                    g_size = int(size)
+
                 prefix = f"{name}_{g_name}" if multi else name
                 imgs = {}
                 passes = [("color", "Base Color", False), ("rough", "Roughness", True)] + ([("metal", "Metallic", True)] if use_metal else [])
                 for key, socket, is_data in passes:
-                    img = bpy.data.images.new(f"{prefix}_{key}", size, size, alpha=False)
+                    img = bpy.data.images.new(f"{prefix}_{key}", g_size, g_size, alpha=False)
                     img.colorspace_settings.is_data = is_data
                     _bake_pass(cs, target, img, socket, samples if key == "color" else max(4, samples // 2))
                     imgs[key] = img
 
                 if normal:
-                    n_img = bpy.data.images.new(f"{prefix}_normal", size, size, alpha=False)
+                    n_img = bpy.data.images.new(f"{prefix}_normal", g_size, g_size, alpha=False)
                     n_img.colorspace_settings.is_data = True
                     _bake_native_pass(cs, target, n_img, 'NORMAL', max(4, samples // 2))
                     imgs["normal"] = n_img
@@ -869,7 +884,7 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
                 if ao and w_ao is not None:
                     prev_w = cs.world
                     cs.world = w_ao
-                    a_img = bpy.data.images.new(f"{prefix}_ao", size, size, alpha=False)
+                    a_img = bpy.data.images.new(f"{prefix}_ao", g_size, g_size, alpha=False)
                     a_img.colorspace_settings.is_data = True
                     _bake_native_pass(cs, target, a_img, 'AO', ao_samples)
                     cs.world = prev_w
@@ -890,12 +905,12 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
                     n_out_img.filepath_raw, n_out_img.file_format = g_paths["normal"], 'PNG'
                     n_out_img.save()
 
-                px = np.empty(size * size * 4, np.float32)
+                px = np.empty(g_size * g_size * 4, np.float32)
                 imgs["rough"].pixels.foreach_get(px)
                 orm = px.reshape(-1, 4).copy()
                 orm[:, 1] = np.clip(orm[:, 0], 0.04, 1.0)
                 if "ao" in imgs:
-                    ap = np.empty(size * size * 4, np.float32)
+                    ap = np.empty(g_size * g_size * 4, np.float32)
                     imgs["ao"].pixels.foreach_get(ap)
                     raw_ao = np.clip(ap.reshape(-1, 4)[:, 0], 0.0, 1.0)
                     # Gentle floor prevents double-darkening when crevice grime is also in Base Color
@@ -903,13 +918,13 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
                 else:
                     orm[:, 0] = 1.0
                 if use_metal:
-                    mp_ = np.empty(size * size * 4, np.float32)
+                    mp_ = np.empty(g_size * g_size * 4, np.float32)
                     imgs["metal"].pixels.foreach_get(mp_)
                     orm[:, 2] = np.clip(mp_.reshape(-1, 4)[:, 0], 0.0, 1.0)
                 else:
                     orm[:, 2] = 0.0
                 orm[:, 3] = 1.0
-                o_img = bpy.data.images.new(f"{prefix}_orm_packed", size, size, alpha=False)
+                o_img = bpy.data.images.new(f"{prefix}_orm_packed", g_size, g_size, alpha=False)
                 o_img.colorspace_settings.is_data = True
                 o_img.pixels.foreach_set(orm.ravel())
                 o_img.filepath_raw, o_img.file_format = g_paths["orm"], 'PNG'
@@ -921,6 +936,7 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
                 # Build clean glTF-ready baked material for this group
                 bm_ = bpy.data.materials.new(f"{prefix}_baked")
                 bm_.use_nodes = True
+                bm_.use_backface_culling = bool(backface_culling)
                 nt = bm_.node_tree
                 bsdf = node_of(bm_, "ShaderNodeBsdfPrincipled")
                 tc_n = nt.nodes.new("ShaderNodeTexImage")
@@ -948,12 +964,11 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
                     nt.links.new(nm_n.outputs["Normal"], bsdf.inputs["Normal"])
 
                 baked_mats.append(bm_)
-                g_area, g_world = _uv_stats(t_me, "bake")
                 total_area_uv += g_area
                 total_world += g_world
-                g_ppm = round(size * math.sqrt(g_area / g_world), 1) if g_world else 0.0
+                g_ppm = round(g_size * math.sqrt(g_area / g_world), 1) if g_world else 0.0
                 set_reports[g_name] = {
-                    "size": size, "uv_fill": round(g_area, 3), "px_per_m": g_ppm,
+                    "size": g_size, "uv_fill": round(g_area, 3), "px_per_m": g_ppm,
                     "world_m2": round(g_world, 2), "paths": g_paths,
                 }
                 if not multi:
@@ -1003,11 +1018,15 @@ def bake_asset(sc, names, out_dir, name, size=2048, samples=16, metal=None, norm
     avg_fill = round(total_area_uv / max(1, len(set_reports)), 3)
     # Approximate uncompressed RGBA+mipmap VRAM (bytes = size^2 * 4 * 1.333 per image)
     n_maps_per_set = 2 + (1 if normal else 0)
-    vram_mb = round(len(set_reports) * n_maps_per_set * (size * size * 4 * 1.333) / (1024 * 1024), 1)
+    vram_mb = round(
+        sum(n_maps_per_set * sr["size"] * sr["size"] * 4 * 1.333 for sr in set_reports.values())
+        / (1024 * 1024),
+        1,
+    )
     return {
         "object": obj.name,
         "paths": all_paths,
-        "size": size,
+        "size": max((sr["size"] for sr in set_reports.values()), default=cap_size),
         "sets": set_reports,
         "set_count": len(set_reports),
         "uv_fill": avg_fill,

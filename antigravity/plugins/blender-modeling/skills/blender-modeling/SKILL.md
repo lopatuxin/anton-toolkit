@@ -5,6 +5,10 @@ description: 'Builds and corrects any 3D model in Blender — buildings, vehicle
 
 <!-- Generated from plugins/blender-modeling/skills/blender-modeling/SKILL.md; edit that source, then run npm run build. -->
 
+## Antigravity runtime
+
+In Antigravity, keep 3D modeling, blockout, edits, and live scene assembly local through the `blender` MCP, and offload heavy Cycles renders or Cycles baking to Google Colab via the `colab` MCP using `$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md`.
+
 # Blender modeling — the director
 
 A model built by code fails in known ways: a stack of boxes that only reads from one angle, a
@@ -73,10 +77,13 @@ session by copying an older project folder, skipping references, `blender-materi
 The owner judges the model up close in his Blender, not at the game camera. These hold for every
 phase and every agent; the first real asset (a port of four buildings) broke each of them.
 
-- **No cuts for the game camera.** Never simplify geometry, round segments, texture resolution or
-  maps, or leave out a detail because the game camera would not show it: what the game shows is the
-  owner's call. A real limit (video memory, what the engine can load) goes to him as numbers with
-  the options, never applied silently.
+- **No cuts for the game camera, and no wasted polygons or textures.** Never simplify real
+  silhouette, proportions, or close-up visual craft because the game camera would not show it: what
+  the game shows is the owner's call. At the same time, never burn triangles on invisible
+  subdivisions, over-segmented tiny cylinders/bevels, buried interior faces, or oversized textures on
+  small or repeated assets. Keep every model right-sized for its asset class and scene repetition;
+  a real limit (video memory, engine cap) goes to the owner as numbers with options, never applied
+  silently.
 - **Numbers are measured.** Every number in dims.py comes from the reference (silhouette profiles,
   mask rows and columns, a landmark of known size), with its source in the comment; whatever the
   references do not show goes to INFERRED in the brief. Most of the port's review findings were
@@ -93,6 +100,52 @@ phase and every agent; the first real asset (a port of four buildings) broke eac
   the same weathered wood) are defined once for all of them, or parallel agents drift apart.
 - **Close renders before the owner.** Every material is looked at from the distance the owner
   works at: sharp, not stretched or patched together, no shine the real material lacks.
+
+## Asset budgets and scene cost
+
+High modern visual quality comes from strong silhouettes, clean shading, and rich baked PBR maps
+(albedo, tangent normal, AO, roughness), not from raw polygon bloat or oversized textures. Always
+budget each model by its **asset class** AND its **expected instance count** in the scene
+(`tris × instances` drives real GPU cost):
+
+- **Tiny props, footwear, handhelds, small clutter (< 1 m)** (shoes, sacks, barrels, crates,
+  weapons, shields, small stones): **300–2,000 tris**; bake at **`512` or `1024` px** (never
+  `2048` px on an item under ~1.5 m² where `512`–`1024` already exceeds `500–800 px/m`).
+- **Repeated modular environment kits (20–100+ instances)** (fence sections, railings, grass/fern/
+  reed clumps, pebbles, saplings, bushes): budget by total scene count — keep grass/reeds at
+  **100–800 tris**, saplings/bushes at **800–2,500 tris**, and fence/rail modules at
+  **1,000–2,500 tris**; prefer shared kit atlases/materials across sibling pieces over unique 2K
+  sets per piece.
+- **Large repeated natural assets (10–80 instances)** (full trees, boulders, cliff modules):
+  **3,000–8,000 tris** for trees (trunk/boughs + alpha-cutout foliage cards, never individually
+  modeled leaves or needles) and **2,000–8,000 tris** for boulders/cliff modules (drive fine rock
+  crags through baked normal/AO maps, not dense uniform subdivisions).
+- **Hero characters (body + all worn outfit parts combined)**: **8,000–18,000 tris** total — split
+  triangles proportionally to surface area (footwear/belt/gloves **500–1,500 tris**, tunic/trousers
+  **1,500–3,500 tris**, head/body **4,000–8,000 tris**).
+- **Unique landmarks, vehicles, hero buildings (1–5 instances)**: **6,000–25,000 tris** depending
+  on scale and close-up complexity.
+
+Geometry and culling rules that apply to every part:
+
+- **Match segment counts to physical radius**: cords, straps, nails, twigs (< 3 cm) use **4–6
+  sides**; posts, railings, limbs (3–15 cm) **6–10 sides**; logs, barrels, pillars **10–16 sides**.
+  Keep bevels to **1–2 segments** on small/repeated props and **2–3** only on large hero silhouettes.
+  Never leave high-level Subdivision Surface modifiers un-decimated when baked normal maps carry the
+  micro-detail. Delete faces permanently buried underground or sealed inside closed solids.
+- **Single-sided vs double-sided materials**: every closed opaque mesh MUST export single-sided
+  (`use_backface_culling = True` → glTF `doubleSided: false`) with outward-facing normals so the
+  engine can backface-cull it. Set `use_backface_culling = False` (`doubleSided: true`) ONLY on
+  thin zero-thickness surfaces (alpha-cutout foliage/grass cards, open cloth rims) — never ship
+  closed rocks/characters as `doubleSided: true` or thin foliage cards as `doubleSided: false`.
+
+Correct: a 2.8 m modular fence section repeated 54 times in a farmstead is budgeted at 1,500 tris
+(8-sided logs, 1-segment chamfers, wood splits baked into a 1024px Normal/ORM set, `doubleSided:
+false`); a pair of woven shoes (`lapti`) is 1,200 tris with weave relief baked into one 512px set
+(> 800 px/m).
+Incorrect: modelling every individual weave strip or heavy multi-segment bevel so a pair of shoes
+hits 11,400 tris with three 2048px maps, or building a 10,000-tri fence module repeated 54 times
+(540,000 tris for a single fence) with `doubleSided: true` on closed solids.
 
 ## Phase 0 — reference and brief
 
@@ -131,7 +184,7 @@ PROPORTIONS 6-12 ratios read off the orthographic views that the blockout must h
 PARTS       every part in build order: method (see techniques), attaches to, moves about
 SILHOUETTE  the 3-5 features that make it read from the game camera
 MATERIALS   per part: role (weathered boards, tarred roof, iron straps), library or colour
-TARGET      engine and format, game camera angle and pixels per metre, triangle budget
+TARGET      engine and format, game camera angle, asset class & expected scene instances, triangle & texture budget
 INFERRED    everything the references do not show, and what was assumed
 ```
 
@@ -234,7 +287,9 @@ against the asset's style and reference: generate dedicated seamless flat-lit ba
 existing ones are too clean, generic, or out of style. Build rich multi-layer Blender node
 materials (preserved colour variety, per-piece tone and warmth, edge wear, crevice grime, moss,
 roughness breakup, normal/bump relief) and bake Color + Tangent Normal + ORM at >= 500 texels per
-metre (splitting into 2–4 baked 2K sets on larger structures within the engine's image cap).
+metre using the smallest power-of-two resolution (`512`, `1024`, or `2048`) that reaches that
+sharpness (`size="auto"` in `BAKE`, splitting into 2–4 baked 2K sets only on larger structures
+within the engine's image cap).
 The parts' `M(role)` names are the roles.
 Correct: finish geometry, load `blender-materials`, evaluate/generate fitting base textures,
 dispatch `blender-material-artist`, and inspect close-up beauty renders plus baked albedo, normal,
@@ -246,10 +301,12 @@ vertex colours, skipping `blender-materials` and Blender shader-node baking.
 
 Export the baked copy through `export_glb` with `vertex_color="NONE"` (or the project's exporter),
 then `glb_report` on the file: size matches the brief, the lowest point is on the ground,
-triangles within budget, every baked material carries `baseColorTexture`, `normalTexture`,
-`metallicRoughnessTexture`, and `occlusionTexture`, within the engine's image cap, and `TEXCOORD_0`
-with no unintended `COLOR_0`. A number that differs from the master is an export bug, not a
-rounding issue.
+triangles within budget for the asset class and instance count, every baked material carries
+`baseColorTexture`, `normalTexture`, `metallicRoughnessTexture`, and `occlusionTexture`, texture
+resolution is right-sized (`512`/`1024`/`2048`) for its surface area, closed opaque materials
+export `doubleSided: false` while thin foliage/cloth cards export `doubleSided: true`, within the
+engine's image cap, and `TEXCOORD_0` with no unintended `COLOR_0`. A number that differs from the
+master is an export bug, not a rounding issue.
 
 ## Reviewer on the finished model
 

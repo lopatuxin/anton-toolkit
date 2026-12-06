@@ -29,13 +29,17 @@ Four principles decide the method:
   flat roughness value), and real `NormalMap` + `Bump` relief. Artists can also attach custom
   Blender nodes directly to `m.node_tree` (hammered Voronoi iron, fire-scorch plumes, carved
   ornament relief, rain streaks) before baking.
-- **Bake Color + Tangent Normal + true ORM at >= 500 px/m.** `bake_asset()` bakes all three maps —
-  albedo, OpenGL tangent-space normal map, and packed ORM (`R` = raytraced Cycles AO,
-  `G` = varied Roughness, `B` = Metallic) — wired cleanly for glTF 2.0. Small props bake into one
-  2K set (3 images); medium and large structures auto-split (`groups="auto"` or explicit `groups`)
-  into 2–4 balanced 2K sets so close-up sharpness stays >= 500 px/m while respecting engine image
-  limits (e.g. 3 sets × 3 maps = 9 images). Cross-set Cycles AO keeps the rest of the asset as
-  sibling occluders so joints between sets darken seamlessly.
+- **Bake Color + Tangent Normal + true ORM at right-sized resolution (>= 500 px/m).**
+  `bake_asset()` bakes all three maps — albedo, OpenGL tangent-space normal map, and packed ORM
+  (`R` = raytraced Cycles AO, `G` = varied Roughness, `B` = Metallic) — wired cleanly for glTF 2.0
+  with `use_backface_culling = True` (`doubleSided: false`) on closed opaque materials. Use
+  `size="auto"` (default) so tiny props and garments bake at `512` or `1024` (hitting 600–900 px/m
+  at 4×–16× less VRAM instead of wasting 2K maps), medium props bake into one 1K–2K set, and large
+  structures auto-split (`groups="auto"` or explicit `groups`) into 2–4 balanced 2K sets while
+  respecting engine image limits (e.g. 3 sets × 3 maps = 9 images). Cross-set Cycles AO keeps the
+  rest of the asset as sibling occluders so joints between sets darken seamlessly. Set
+  `backface_culling=False` (`doubleSided: true`) ONLY for thin alpha-cutout foliage/grass cards or
+  open cloth rims.
 
 ## Order
 
@@ -58,7 +62,7 @@ operators require the file's active scene and edit mode.
 ```python
 LIB = r"C:\projects\kuznya-mirov\art\byliny\materials"
 BAKE = {
-    "size": 2048,
+    "size": "auto",          # smallest power-of-two (512 / 1024 / 2048) hitting >= min_px_per_m
     "samples": 16,
     "normal": True,
     "ao": True,
@@ -67,6 +71,7 @@ BAKE = {
     "groups": "auto",        # or {"roof": ["plank"], "walls": ["log", "timber"], "details": ["stone", "iron", "rope"]}
     "min_px_per_m": 500,
     "max_sets": 4,
+    "backface_culling": True,
 }
 
 def apply(sc, names):
@@ -135,11 +140,14 @@ What reads both up close and at game size:
 - Each bake set writes `<prefix>_color.png`, `<prefix>_normal.png`, and `<prefix>_orm.png`
   (`R` = Cycles AO, `G` = Roughness, `B` = Metallic) and packs into a clean glTF 2.0 material with
   only `"bake"` (`TEXCOORD_0`) and zero `COLOR_0`.
-- Size by close-up sharpness: >= 500 px/m (one 2048px 3-map set is ~64 MB uncompressed / ~16 MB
-  BC7/BC5 KTX2; report both `px_per_m` and VRAM). Stay within the project's per-GLB image cap.
+- Size by close-up sharpness without wasting VRAM: `size="auto"` picks the smallest power-of-two
+  (`512`, `1024`, or `2048`) that reaches >= 500 px/m (512px set ≈ 4 MB RGBA / 1 MB BC7; 1024px set
+  ≈ 16 MB RGBA / 4 MB BC7; 2048px set ≈ 64 MB RGBA / 16 MB BC7; report both `px_per_m` and VRAM).
+  Stay within the project's per-GLB image cap and share kit textures across repeated modular pieces.
 - Export with `export_glb(obj, path, scene, vertex_color="NONE")`, then verify `glb_report`:
   `baseColorTexture`, `normalTexture`, `metallicRoughnessTexture`, and `occlusionTexture` present on
-  every baked material, `extensions == []`, and no `COLOR_0` or `COLOR_1`.
+  every baked material, `doubleSided: false` on closed opaque meshes (`doubleSided: true` only on
+  thin foliage/cloth cards), `extensions == []`, and no `COLOR_0` or `COLOR_1`.
 
 ## Traps
 

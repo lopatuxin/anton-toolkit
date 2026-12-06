@@ -53,6 +53,13 @@ What to find, every instance, each with the part id (or `whole`), where, and how
   base texture is needed, wrong colour against the reference, texture scale wrong for real size,
   blurred below 500 px/m up close, shine or metal the real material lacks, glass or openings with
   nothing behind them;
+- budget and game-readiness: triangle count over `BUDGET_TRIS` or out of line with the asset class
+  and expected scene instance count (high severity when > 2× budget or a repeated modular asset
+  inflates scene totals, medium when 1.2–2× over), over-segmented tiny details or un-decimated
+  subdivisions where baked normal maps belong, oversized textures (e.g. `2048×2048` on a small prop
+  or garment < 1.5 m² where `512` or `1024` already exceeds `500 px/m`, medium/high severity), and
+  wrong `doubleSided` flags (`doubleSided: true` on closed opaque meshes — medium severity;
+  `doubleSided: false` on thin zero-thickness alpha-cutout foliage/grass cards — high severity);
 - the game view: the 3-5 silhouette features from the brief unreadable at game size, detail
   that turns into noise.
 
