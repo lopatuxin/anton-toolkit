@@ -66,7 +66,7 @@ unavailable, report which work is blocked and continue independent work within s
    build and tell the owner what to try.
 3. **Finished playable fragment.** Use the owner's feedback to revise the prototype or approve
    a short fragment that demonstrates the game's target quality. Assign the needed map,
-   visuals, interface, models, and animation through the specialist procedures. Delegate
+   terrain, visuals, interface, models, and animation through the specialist procedures. Delegate
    final scene assembly and make one implementation agent responsible for integrating the
    parts and checking the running build. The fragment establishes a practical method for
    making more of the game.
