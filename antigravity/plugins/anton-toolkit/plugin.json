@@ -1,7 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "anton-toolkit",
-  "version": "0.40.0-antigravity.hecd9ba38701d",
+  "version": "0.40.1-antigravity.h8648d3f245ee",
   "description": "Personal toolkit with custom skills for Anton",
   "author": {
     "name": "Anton"

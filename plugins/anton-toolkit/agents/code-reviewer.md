@@ -83,6 +83,11 @@ Before the review mark, write to your memory one lesson per recurring pattern yo
 
 After the memory notes are written, run (the `-Path` argument makes it independent of the current directory):
 
+- From Bash (Linux, macOS, Git Bash):
+```
+sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.sh" review-mark -Path "<absolute path of the reviewed repository root>"
+```
+- From Windows PowerShell:
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/hooks/review-mark.ps1" -Path "<absolute path of the reviewed repository root>"
 ```

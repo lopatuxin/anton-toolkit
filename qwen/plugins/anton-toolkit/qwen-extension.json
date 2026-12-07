@@ -1,6 +1,6 @@
 {
   "name": "anton-toolkit",
-  "version": "0.40.0-qwen.h0d5b4b9ee858",
+  "version": "0.40.1-qwen.h137e85b90c49",
   "description": "Personal toolkit with custom skills for Anton",
   "author": {
     "name": "Anton"
