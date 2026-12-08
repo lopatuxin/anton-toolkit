@@ -211,7 +211,8 @@ def _tint(h):
 
 
 def beauty(scene, names, out, az=-35, el=22, px=(1280, 960), lens=50, sun_az=-35, sun_el=48,
-           sky="#c9d3dc", ground="#8f8a80", samples=16, light=None, px_per_m=None):
+           sky="#c9d3dc", ground="#8f8a80", samples=16, light=None, px_per_m=None,
+           focus=None, span=None):
     """The picture for the owner: EEVEE with real materials, a sun and sky light, a ground
     plane for contact shadows. Light settings for a small GPU (few samples, no ray tracing,
     half-size shadows); all settings and the temporary lights are removed afterwards.
@@ -221,7 +222,9 @@ def beauty(scene, names, out, az=-35, el=22, px=(1280, 960), lens=50, sun_az=-35
     a surface facing it, "sky": the sky's share on a surface facing up, "sun_color", "sky_color",
     "ground"} - a sky hemisphere above, black below, Standard view transform. Without it a
     studio-like sun of 4 and sky of 0.9, which is far harsher than a soft game light.
-    px_per_m: an orthographic camera at the game's on-screen scale (a game-size picture)."""
+    px_per_m: an orthographic camera at the game's on-screen scale (a game-size picture).
+    focus, span: optional tight perspective close-up framing `span` metres around `focus`
+    instead of fitting the entire bounding box."""
     objs = objs_of(names)
     r, ee, vs = scene.render, scene.eevee, scene.view_settings
     keep = dict(engine=r.engine, x=r.resolution_x, y=r.resolution_y, pct=r.resolution_percentage,
@@ -239,6 +242,21 @@ def beauty(scene, names, out, az=-35, el=22, px=(1280, 960), lens=50, sun_az=-35
             px = (n, n)
             cam = aim(scene, objs, _dirv(az, el), px, lens=0)
             cam.data.ortho_scale = n / px_per_m
+        elif span is not None:
+            _, c = _corners(objs)
+            tgt = Vector(focus) if focus is not None else c
+            d = _dirv(az, el)
+            cam = _camera(scene, "BM_REVIEW_CAM")
+            cam.rotation_mode = 'QUATERNION'
+            cam.rotation_quaternion = (-d).to_track_quat("-Z", "Y")
+            cd = cam.data
+            cd.type, cd.lens = 'PERSP', lens
+            cd.sensor_fit, cd.sensor_width = 'HORIZONTAL', 36.0
+            asp = px[0] / px[1]
+            th, tv = math.atan(18.0 / lens), math.atan((18.0 / asp) / lens)
+            dist = (float(span) * 0.5) / min(math.tan(th), math.tan(tv))
+            cam.location = tgt + d * dist
+            cd.clip_start, cd.clip_end = 0.01, max(1000.0, dist * 4)
         else:
             cam = aim(scene, objs, _dirv(az, el), px, lens=lens, margin=1.12)
         sun = bpy.data.objects.new("BM_SUN", bpy.data.lights.new("BM_SUN", 'SUN'))

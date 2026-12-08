@@ -79,6 +79,7 @@ BAKE = {
     "draft": False,          # set True while iterating colour/roughness (512px / 4 samples), False for final
     "device": "auto",        # GPU when available, safe CPU fallback
     "mode": "full",          # "draft" | "prepare" | "finalize" | "full" (overridden by BM_BAKE_MODE env var)
+    "high_poly": None,       # optional high-detail 3D source object(s) for Selected-to-Active relief baking
 }
 
 def apply(sc, names):
@@ -176,5 +177,7 @@ What reads both up close and at game size:
 - One uniform roughness scalar makes aged wood and iron look like painted plastic: keep
   `rough_variation`, crevice matte boosts, and edge-wear deltas active and inspect `*_orm.png`
   directly.
-- Never bypass `blender-materials` with a legacy single-texture helper script: skipping real
-  Blender shader nodes and baked normal/AO maps guarantees flat, artificial surfaces.
+- Never bypass `blender-materials` with a legacy single-texture helper script or bake a 3D surface
+  onto a detached flat square: bake on the actual 3D mesh (using `high_poly` Selected-to-Active when
+  real surfaces have deep relief) and pass `baked_map_gates` plus the tight `beauty_closeup.png`
+  check.

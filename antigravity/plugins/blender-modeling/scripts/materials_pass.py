@@ -84,6 +84,9 @@ else:
             backface_culling=_bake.get("backface_culling", True),
             draft=_is_draft,
             device=_bake.get("device", "auto"),
+            high_poly=_bake.get("high_poly"),
+            cage_extrusion=_bake.get("cage_extrusion", 0.08),
+            max_ray_distance=_bake.get("max_ray_distance", 0.16),
         )
         result["bake"] = _baked
 
@@ -95,17 +98,27 @@ else:
 
     _b = [_baked["object"]]
     result["gates"] = material_gates(sc, _names, _baked["object"], OUT, game_px_per_m=_ppm, game_elev=_el)
+    if not _is_draft:
+        result["map_gates"] = baked_map_gates(_baked)
+        result["gates"]["fail"].extend(result["map_gates"]["fail"])
+        result["gates"]["passed"] = not result["gates"]["fail"]
+        result["warn"].extend(result["map_gates"]["warn"])
     if _is_draft:
         result["beauty"] = [
             beauty(sc, _b, os.path.join(OUT, "beauty_3q.png"), light=_light),
             beauty(sc, _b, os.path.join(OUT, "beauty_game.png"), az=_az, el=_el, light=_light),
         ]
     else:
+        _bb = bounds(_b)
+        _lo, _hi, _sz = _bb["min"], _bb["max"], _bb["size"]
+        _cu_focus = (0.5 * (_lo[0] + _hi[0]), 0.5 * (_lo[1] + _hi[1]), _lo[2] + 0.36 * _sz[2])
+        _cu_span = min(max(0.8, max(_sz) * 0.32), 2.6)
         result["beauty"] = [
             beauty(sc, _b, os.path.join(OUT, "beauty_3q.png"), light=_light),
             beauty(sc, _b, os.path.join(OUT, "beauty_back.png"), az=145, light=_light),
             beauty(sc, _b, os.path.join(OUT, "beauty_game.png"), az=_az, el=_el, light=_light),
-            beauty(sc, _b, os.path.join(OUT, "beauty_closeup.png"), az=-28, el=18, lens=75, px=(1024, 1024), light=_light),
+            beauty(sc, _b, os.path.join(OUT, "beauty_closeup.png"), az=-28, el=18, lens=75, px=(1024, 1024),
+                   light=_light, focus=_cu_focus, span=_cu_span),
         ]
         if _light:
             _small = load_rgba(beauty(sc, _b, os.path.join(OUT, "game_actual.png"), az=_az, el=_el, light=_light, px_per_m=_ppm))

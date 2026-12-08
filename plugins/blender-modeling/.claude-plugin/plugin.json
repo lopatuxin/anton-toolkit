@@ -1,6 +1,6 @@
 {
   "name": "blender-modeling",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Builds game-ready 3D models in Blender adapted to the target game's camera and budgets, scaling workflow depth by asset tier (prop/standard/hero), reusing project geometry kits and approved material presets, automating joint pre-checks, and baking camera-aware Color, Normal, and ORM texture sets",
   "author": {
     "name": "Anton"

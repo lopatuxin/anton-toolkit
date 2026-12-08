@@ -62,6 +62,9 @@ def main():
         backface_culling=bake_cfg.get("backface_culling", True),
         draft=False,
         device=bake_cfg.get("device", "GPU"),
+        high_poly=bake_cfg.get("high_poly"),
+        cage_extrusion=bake_cfg.get("cage_extrusion", 0.08),
+        max_ray_distance=bake_cfg.get("max_ray_distance", 0.16),
     )
     with open(res_path, "w", encoding="utf-8") as f:
         json.dump(baked, f, indent=2)

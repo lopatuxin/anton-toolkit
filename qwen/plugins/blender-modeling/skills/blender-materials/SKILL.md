@@ -43,14 +43,17 @@ colour tuning.
   a role (e.g. weathered timber, planks, fieldstone, forged iron from an earlier approved structure
   of the same theme), pass it straight to `blender-material-artist` via `load_material_presets()`
   and `apply_preset()` — do NOT regenerate textures or rediscover shader parameters from scratch.
-- **Evaluate unvetted generic library textures critically — generate new ones only when needed.**
-  Never blindly force an unvetted generic photo library folder ("wood", "stone", "metal") onto an
-  asset whose art style, era, grain scale, or wear does not match. When no approved project style
-  texture exists and generic library textures look too smooth, modern, monochrome, or out of style,
-  generate dedicated seamless, flat-overcast (zero directional sun shadows, straight-on
-  orthographic) base textures using the session's configured image generator. Save reusable style
-  textures into the project's shared material library, inspect every generated image visually
-  before use, and regenerate any faulty image instead of patching it with code.
+- **Evaluate unvetted generic library textures against a real photo before use.** Never pick a
+  library texture by filename alone: open every candidate beside a photograph of the real target
+  surface and reject it if relief depth, grain, or detail scale do not match. Generate dedicated
+  seamless, flat-overcast base textures only for roles with no fitting texture, inspect every
+  generated image visually, and regenerate any faulty image instead of patching it with code.
+- **Bake on the real 3D form, never a flat shortcut.** Build and bake materials directly on the 3D
+  asset mesh — and bake from a high-detail 3D source mesh (`BAKE["high_poly"]` / Selected to Active)
+  whenever the real surface has deep physical relief or 3D overlapping elements — so real tangent
+  normals, crevices, and form-driven weathering survive up close. Never bake a 3D surface onto a
+  detached flat square or substitute a flat 2D drawing for real 3D depth. `materials_pass.py`
+  automatically fails flat normal maps and uniform plastic roughness (`baked_map_gates`).
 - **Promote approved materials into a reusable style preset.** Once the owner approves a new
   style's first asset, save its curated texture paths and tuned `role_material` parameter dicts in
   `<project_materials>/<style>/presets.py` (or `.json`) so all following assets in that style reuse

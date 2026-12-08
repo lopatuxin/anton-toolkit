@@ -776,20 +776,21 @@ def _uv_stats(me, layer, face_indices=None):
     return area, world
 
 
-def _bake_pass(sc, obj, img, socket, samples):
-    """Bake what feeds the Principled `socket` of every material of `obj` into `img`, through a
-    temporary Emission shader; every material is put back afterwards."""
+def _bake_pass(sc, obj, img, socket, samples, high_poly=None, cage_extrusion=0.08, max_ray_distance=0.16):
+    """Bake what feeds the Principled `socket` of every material of `obj` (or `high_poly` when
+    baking Selected to Active) into `img`, through a temporary Emission shader; restored afterwards."""
     undo = []
+    hp_objs = list(high_poly or ())
+    hp_hide = {o: o.hide_render for o in hp_objs}
+    vl = bpy.context.view_layer
     try:
-        for m in obj.data.materials:
-            if m is None or not m.use_nodes:
-                continue
+        src_mats = {m for o in (hp_objs or [obj]) for m in o.data.materials if m is not None and m.use_nodes}
+        for m in src_mats:
             nt = m.node_tree
             bsdf = next((n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"), None)
             out = next((n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output), None)
             if bsdf is None or out is None:
                 continue
-            was_active = nt.nodes.active
             em = nt.nodes.new("ShaderNodeEmission")
             src = bsdf.inputs[socket]
             if src.links:
@@ -799,45 +800,83 @@ def _bake_pass(sc, obj, img, socket, samples):
                 em.inputs["Color"].default_value = (v, v, v, 1.0) if isinstance(v, float) else tuple(v)
             old = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
             nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+            undo.append(("em", nt, em, out, old))
+        for m in {m for m in obj.data.materials if m is not None and m.use_nodes}:
+            nt = m.node_tree
+            was_active = nt.nodes.active
             ti = nt.nodes.new("ShaderNodeTexImage")
             ti.image = img
             nt.nodes.active = ti
-            undo.append((nt, em, ti, out, old, was_active))
+            undo.append(("ti", nt, ti, was_active))
+        if hp_objs:
+            for o in hp_objs:
+                o.hide_render = False
+                o.select_set(True)
+            obj.select_set(True)
+            vl.objects.active = obj
         sc.cycles.samples = samples
-        bpy.ops.object.bake(type='EMIT', use_clear=True, margin=max(2, img.size[0] // 64),
-                            margin_type='ADJACENT_FACES', target='IMAGE_TEXTURES')
+        bpy.ops.object.bake(
+            type='EMIT', use_clear=True, margin=max(2, img.size[0] // 64),
+            margin_type='ADJACENT_FACES', target='IMAGE_TEXTURES',
+            use_selected_to_active=bool(hp_objs),
+            cage_extrusion=float(cage_extrusion) if hp_objs else 0.0,
+            max_ray_distance=float(max_ray_distance) if hp_objs else 0.0,
+        )
     finally:
-        for nt, em, ti, out, old, was_active in undo:
-            nt.nodes.remove(em)
-            nt.nodes.remove(ti)
-            if old is not None:
-                nt.links.new(old, out.inputs["Surface"])
-            if was_active is not None:
-                nt.nodes.active = was_active
+        for o, was_hidden in hp_hide.items():
+            o.hide_render = was_hidden
+            o.select_set(False)
+        for rec in reversed(undo):
+            if rec[0] == "ti":
+                _, nt, ti, was_active = rec
+                nt.nodes.remove(ti)
+                if was_active is not None:
+                    nt.nodes.active = was_active
+            else:
+                _, nt, em, out, old = rec
+                nt.nodes.remove(em)
+                if old is not None:
+                    nt.links.new(old, out.inputs["Surface"])
 
 
-def _bake_native_pass(sc, obj, img, bake_type, samples):
-    """Bake native Cycles NORMAL (tangent OpenGL) or AO pass directly from Principled materials."""
+def _bake_native_pass(sc, obj, img, bake_type, samples, high_poly=None, cage_extrusion=0.08, max_ray_distance=0.16):
+    """Bake native Cycles NORMAL (tangent OpenGL) or AO pass directly from Principled materials
+    (supporting optional `high_poly` Selected-to-Active baking)."""
     undo = []
+    hp_objs = list(high_poly or ())
+    hp_hide = {o: o.hide_render for o in hp_objs}
+    vl = bpy.context.view_layer
     try:
-        for m in obj.data.materials:
-            if m is None or not m.use_nodes:
-                continue
+        for m in {m for m in obj.data.materials if m is not None and m.use_nodes}:
             nt = m.node_tree
             was_active = nt.nodes.active
             ti = nt.nodes.new("ShaderNodeTexImage")
             ti.image = img
             nt.nodes.active = ti
             undo.append((nt, ti, was_active))
+        if hp_objs:
+            for o in hp_objs:
+                o.hide_render = False
+                o.select_set(True)
+            obj.select_set(True)
+            vl.objects.active = obj
         sc.cycles.samples = samples
         if bake_type == 'NORMAL':
             sc.render.bake.normal_space = 'TANGENT'
             sc.render.bake.normal_r = 'POS_X'
             sc.render.bake.normal_g = 'POS_Y'
             sc.render.bake.normal_b = 'POS_Z'
-        bpy.ops.object.bake(type=bake_type, use_clear=True, margin=max(2, img.size[0] // 64),
-                            margin_type='ADJACENT_FACES', target='IMAGE_TEXTURES')
+        bpy.ops.object.bake(
+            type=bake_type, use_clear=True, margin=max(2, img.size[0] // 64),
+            margin_type='ADJACENT_FACES', target='IMAGE_TEXTURES',
+            use_selected_to_active=bool(hp_objs),
+            cage_extrusion=float(cage_extrusion) if hp_objs else 0.0,
+            max_ray_distance=float(max_ray_distance) if hp_objs else 0.0,
+        )
     finally:
+        for o, was_hidden in hp_hide.items():
+            o.hide_render = was_hidden
+            o.select_set(False)
         for nt, ti, was_active in undo:
             nt.nodes.remove(ti)
             if was_active is not None:
@@ -921,18 +960,15 @@ def _make_subset_mesh(src_obj, keep_slot_set, name):
 def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, normal=True,
                ao=True, ao_samples=16, ao_dist=0.85, ao_floor_z=0.0,
                groups="auto", min_px_per_m="auto", max_sets=4, backface_culling=True,
-               draft=False, device="auto"):
+               draft=False, device="auto", high_poly=None, cage_extrusion=0.08, max_ray_distance=0.16):
     """Bake the asset into the copy that ships: one mesh (modifiers applied, world space), one UV
     map ("bake") per bake set packed to fill [0, 1], and 1..max_sets baked PBR materials each
     carrying Color + Tangent Normal + ORM (R baked Cycles AO, G varied Roughness, B Metallic)
     wired the way the glTF 2.0 exporter understands.
 
-    When `min_px_per_m="auto"` (default), target sharpness adapts to the game's `CAMERA` via
-    `target_px_per_m()` (~3x screen density clamped 128..512 px/m, or 500 px/m for first-person /
-    close-up / unspecified cameras). When `size="auto"` (default), each group bakes at the smallest
-    power-of-two in (512, 1024, 2048) that meets the target sharpness. When `draft=True`, resolution
-    caps at 512 px and sample counts drop to 4 for fast look-dev iterations before one final bake.
-    `device="auto"` uses Cycles GPU when available with automatic CPU fallback."""
+    When `high_poly` (object name, collection name, or list of names) is provided, bakes physical
+    3D relief and shader outputs from `high_poly` onto the game-ready target mesh via Selected to
+    Active (`cage_extrusion`, `max_ray_distance`)."""
     if not bpy.app.background:
         raise RuntimeError("bake_asset runs in a Blender without a window (run_parts.py), never in the live one")
     check_local_bake_guard(draft=draft, max_size=None if size == "auto" else size)
@@ -940,6 +976,7 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
     col = coll(sc, "BAKE")
     clear(col)
     obj = export_copy(objs_of(names), f"{name}_baked", col)
+    hp_objs = objs_of(high_poly) if high_poly else None
     me = obj.data
     uv = me.uv_layers.get("bake") or me.uv_layers.new(name="bake")
     me.uv_layers.active = uv
@@ -1078,13 +1115,15 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
                 for key, socket, is_data in passes:
                     img = bpy.data.images.new(f"{prefix}_{key}", g_size, g_size, alpha=False)
                     img.colorspace_settings.is_data = is_data
-                    _run_bake(_bake_pass, cs, target, img, socket, eff_samples if key == "color" else max(4, eff_samples // 2))
+                    _run_bake(_bake_pass, cs, target, img, socket, eff_samples if key == "color" else max(4, eff_samples // 2),
+                              hp_objs, cage_extrusion, max_ray_distance)
                     imgs[key] = img
 
                 if normal:
                     n_img = bpy.data.images.new(f"{prefix}_normal", g_size, g_size, alpha=False)
                     n_img.colorspace_settings.is_data = True
-                    _run_bake(_bake_native_pass, cs, target, n_img, 'NORMAL', max(4, eff_samples // 2))
+                    _run_bake(_bake_native_pass, cs, target, n_img, 'NORMAL', max(4, eff_samples // 2),
+                              hp_objs, cage_extrusion, max_ray_distance)
                     imgs["normal"] = n_img
 
                 if ao and w_ao is not None:
@@ -1092,7 +1131,8 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
                     cs.world = w_ao
                     a_img = bpy.data.images.new(f"{prefix}_ao", g_size, g_size, alpha=False)
                     a_img.colorspace_settings.is_data = True
-                    _run_bake(_bake_native_pass, cs, target, a_img, 'AO', eff_ao_samples)
+                    _run_bake(_bake_native_pass, cs, target, a_img, 'AO', eff_ao_samples,
+                              hp_objs, cage_extrusion, max_ray_distance)
                     cs.world = prev_w
                     imgs["ao"] = a_img
 
@@ -1119,8 +1159,8 @@ def bake_asset(sc, names, out_dir, name, size="auto", samples=16, metal=None, no
                     ap = np.empty(g_size * g_size * 4, np.float32)
                     imgs["ao"].pixels.foreach_get(ap)
                     raw_ao = np.clip(ap.reshape(-1, 4)[:, 0], 0.0, 1.0)
-                    # Gentle floor prevents double-darkening when crevice grime is also in Base Color
-                    orm[:, 0] = np.clip(0.35 + 0.65 * raw_ao, 0.0, 1.0)
+                    # Preserve deep crevice depth without clipping completely to black
+                    orm[:, 0] = np.clip(0.15 + 0.85 * raw_ao, 0.0, 1.0)
                 else:
                     orm[:, 0] = 1.0
                 if use_metal:
@@ -1379,3 +1419,48 @@ def material_gates(sc, names, baked, out_dir, game_px_per_m=6.75, game_elev=55, 
         out["fail"].append("no role was measured in any view: check the reference views and that the model renders")
     out["passed"] = not out["fail"]
     return out
+
+
+def baked_map_gates(bake_res, min_normal_p90=0.025, min_normal_std=0.012, min_rough_std=0.010):
+    """Verify that baked Normal and ORM maps carry real tactile relief and roughness breakup
+    rather than flat/plastic output. Runs automatically on every final materials pass."""
+    fail, warn, sets_out = [], [], {}
+    sets = (bake_res or {}).get("sets") or {}
+    if not sets and isinstance((bake_res or {}).get("paths"), dict):
+        sets = {"all": {"paths": bake_res["paths"]}}
+    for g_name, sr in sets.items():
+        paths = sr.get("paths") or {}
+        row = {}
+        n_path = paths.get("normal")
+        if n_path and os.path.exists(n_path):
+            n_img = load_rgba(n_path)
+            valid = n_img[..., 2] > 0.5
+            if valid.any():
+                xy = np.hypot(n_img[..., 0][valid] - 0.5, n_img[..., 1][valid] - 0.5)
+                xy_p90, xy_std = float(np.percentile(xy, 90)), float(xy.std())
+                row["normal_xy_p90"] = round(xy_p90, 4)
+                row["normal_xy_std"] = round(xy_std, 4)
+                if xy_p90 < min_normal_p90 and xy_std < min_normal_std:
+                    fail.append(
+                        f"{g_name}: flat normal map (xy_p90={xy_p90:.4f}, xy_std={xy_std:.4f}) — "
+                        "surface lacks real 3D relief"
+                    )
+        o_path = paths.get("orm")
+        if o_path and os.path.exists(o_path):
+            o_img = load_rgba(o_path)
+            valid = (o_img[..., 3] > 0.5) & (o_img[..., 0] > 0.001)
+            if valid.any():
+                r_ch, g_ch = o_img[..., 0][valid], o_img[..., 1][valid]
+                rough_std = float(g_ch.std())
+                ao_span = float(np.percentile(r_ch, 95) - np.percentile(r_ch, 5))
+                row["rough_std"] = round(rough_std, 4)
+                row["ao_span"] = round(ao_span, 4)
+                if rough_std < min_rough_std:
+                    fail.append(
+                        f"{g_name}: uniform flat roughness (std={rough_std:.4f}) — "
+                        "surface will read as plastic"
+                    )
+                if ao_span < 0.04:
+                    warn.append(f"{g_name}: weak AO contrast (span={ao_span:.3f}) — check crevice depth")
+        sets_out[g_name] = row
+    return {"passed": not fail, "fail": fail, "warn": warn, "sets": sets_out}

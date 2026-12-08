@@ -88,12 +88,14 @@ Calibrate geometric craft, texture sharpness, and review strictness to the **tar
 distance and camera** (`CAMERA` in `dims.py` — top-down/isometric vs third-person vs first-person
 or close-up showcase) while keeping every model solid and authentic:
 
-- **Right-sized craft — neither plastic shortcuts nor invisible bloat.** Never ship a box stack,
-  floating parts, broken joints, or flat monochrome plastic. Equally, never waste triangles or
-  agent iterations sculpting millimetre details or baking 4×2K sets that vanish below a pixel in the
-  target game's camera (unless the game is first-person or close-up showcase). Keep every model
-  right-sized for its asset class, camera distance, and scene repetition; any real engine cap goes
-  to the owner as numbers with options, never applied silently.
+- **Holds up close, not only from far away.** Every asset must read cleanly both at the target game
+  camera and on tight close-up inspection: crisp surface relief, natural roughness breakup,
+  believable material match, true real-world scale of surface details, and clean junctions. Never
+  use a distant or isometric game camera as permission to ship blurry textures, flat relief, or
+  visibly intersecting shapes; balance budgets without cutting close-up authenticity, and report any
+  real engine cap to the owner with numbers before shipping.
+- **Continuous forms stay continuous.** Parts that form one continuous body in reality merge cleanly
+  with smooth transitions rather than separate primitives visibly stabbed into each other.
 - **Numbers are measured.** Every number in dims.py comes from the reference (silhouette profiles,
   mask rows and columns, a landmark of known size), with its source in the comment; whatever the
   references do not show goes to INFERRED in the brief. Most of the port's review findings were
@@ -108,8 +110,9 @@ or close-up showcase) while keeping every model solid and authentic:
 - **An ensemble is one asset per object.** Several objects with their own reference sheets get one
   asset each plus an assembly scene placed by the concept; roles they share (the same roof iron,
   the same weathered wood) are defined once for all of them, or parallel agents drift apart.
-- **Close renders before the owner.** Every material is looked at from the distance the owner
-  works at: sharp, not stretched or patched together, no shine the real material lacks.
+- **Close renders in Blender and in the game.** Inspect a tight surface/joint close-up in Blender
+  (`beauty_closeup.png`) AND, whenever the project has a runnable engine, verify a close-up
+  screenshot inside the live game before showing the owner.
 
 ## Asset budgets and scene cost
 
@@ -351,15 +354,14 @@ scripts folder, the materials pass folder, `TIER`, and an output folder `work\fi
 after every round of parts or materials: on the bench test a review per round took 37% of all
 tokens and about 50 of 90 minutes, re-checking parts that had not changed.
 
-Filter findings by the target game's viewing distance and `TIER`:
-- Always fix `high` findings (broken geometry/joints, wrong silhouette/proportions, missing baked
-  maps, plastic look, wrong style, severe budget bloat).
-- On `hero` tier, also fix `medium` findings that visibly hurt the asset at the target game's
-  viewing distance (or close-up in first-person / close-camera games). On `standard` tier, do not
+Filter findings by `TIER`:
+- Always fix `high` findings (broken silhouette/proportions, separate shapes visibly stabbed into a
+  continuous form, floating/clipping joints, flat/blurry or mismatched materials, weak relief, wrong
+  detail scale, missing baked maps, or severe budget bloat) regardless of camera distance.
+- On `hero` tier, also fix `medium` craft or tonal polish findings. On `standard` tier, do not
   launch a full rebuild/rebake round solely for `medium` polish items — pass them to the owner.
-- `low` findings (including macro-only micro-details far closer than the game camera ever goes) are
-  never sent to any agent: list them briefly for the owner alongside remaining measured deviations.
-  When no qualifying fix items exist, skip the fix round completely and ship straight to the owner.
+- `low` findings are never sent to any agent: list them briefly for the owner alongside remaining
+  measured deviations. When no qualifying fix items exist, skip the fix round completely.
 
 ## Promoting reusable assets (after owner approval)
 

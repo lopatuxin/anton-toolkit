@@ -30,10 +30,13 @@ image. The helpers are documented in `${CLAUDE_PLUGIN_ROOT}/scripts/bm_mat.py`.
    earlier assets of the same game first. For every role covered by an approved style preset, call
    `load_material_presets()` + `apply_preset()` directly (with only light per-asset tweaks like
    moss height or overhang shading) instead of rediscovering parameters from scratch. For roles
-   without an approved preset, inspect candidate textures critically against the style and
-   reference — never blindly force a clean generic library photo onto an aged or stylized surface;
-   flag missing custom base textures clearly in your report.
-2. **Build rich multi-layer Blender node materials in `materials.py`.**
+   without an approved preset, open every candidate texture beside a photograph of the real target
+   surface and reject it if relief depth, grain, or detail scale do not match; flag missing custom
+   base textures clearly in your report.
+2. **Build rich multi-layer Blender node materials on the real 3D form in `materials.py`.**
+   - Bake directly on the 3D mesh (and use `BAKE["high_poly"]` for Selected-to-Active baking
+     whenever the real surface has deep physical relief or 3D overlapping elements) — never bake a
+     3D asset's surface onto a detached flat square or substitute a flat 2D painting for 3D depth.
    - Call `piece_uv(names)` (using `preserve_objects` / `preserve_uv` for meshes with authored
      strand or carved-trim UVs like rope or decorative bands) and `piece_tone(names, spread=...,
      warm_spread=...)` so neighbouring boards, logs, and stones vary in both lightness and warmth.
@@ -59,11 +62,12 @@ image. The helpers are documented in `${CLAUDE_PLUGIN_ROOT}/scripts/bm_mat.py`.
      and after textures return run `BM_BAKE_MODE=finalize` locally for EEVEE renders and GLB export.
      Never bypass the local guard with custom `bpy.ops.object.bake` loops above `512 px` / `4` samples;
      for custom atlas/foliage bakes, package a packed `.blend` + standalone Colab script instead.
-4. **Verify numbers and visuals.** Read `result.json` (`gates`, `bake`, `glb`, `warn`) and inspect
-   `beauty_3q.png`, `beauty_back.png`, `beauty_game.png`, `beauty_closeup.png`, `game_enlarged.png`,
-   `matcompare_<view>.png`, and the baked `*_color.png`, `*_normal.png`, `*_orm.png` maps next to
-   the reference. Stop as soon as gates pass and renders hold — do not run extra full bakes chasing
-   minor variation-ratio warnings when the render already reads cleanly.
+4. **Verify numbers and visuals.** Read `result.json` (`gates`, `map_gates`, `bake`, `glb`, `warn`)
+   and inspect the tight `beauty_closeup.png` crop alongside `beauty_3q.png`, `beauty_back.png`,
+   `beauty_game.png`, `game_enlarged.png`, `matcompare_<view>.png`, and the baked `*_color.png`,
+   `*_normal.png`, `*_orm.png` maps next to the reference. Flat normal relief or uniform roughness
+   fail `map_gates` automatically — fix the source relief/shader rather than weakening checks. Stop
+   as soon as all gates pass and close-up plus game renders hold.
 
 ## How much to try
 
