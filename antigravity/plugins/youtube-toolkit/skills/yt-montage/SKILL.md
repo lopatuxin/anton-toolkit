@@ -5,10 +5,6 @@ description: 'Plans or assembles a faceless YouTube video from a finished script
 
 <!-- Generated from plugins/youtube-toolkit/skills/yt-montage/SKILL.md; edit that source, then run npm run build. -->
 
-## Antigravity runtime
-
-In Antigravity, when assembly includes heavy Blender 3D animation renders, neural processing, or script-driven `FFmpeg` rendering with compact sources (not tens of GB of raw camera footage), offload rendering to Google Colab via the `colab` MCP following `$env:USERPROFILE\.gemini\config\plugins\anton-toolkit\skills\colab-render\SKILL.md` (A100/H100 for Cycles/AI, NVIDIA L4 with `NVENC` for MP4 encoding).
-
 # yt-montage — plan and assemble a faceless video
 
 Use the request to select the deliverable: **sheet mode** plans speech → visuals and saves the editing sheet; **assembly mode** delivers the edited video as well. An editing-sheet request alone does not authorize rendering a whole video. A request to assemble the video does: continue through the assembly procedure in `SKILL_DIR/references/assembly.md` instead of stopping after the sheet. The spoken script already exists (`yt-script`); removing failed takes is editing, not rewriting its claims.

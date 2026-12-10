@@ -61,26 +61,10 @@ const agentRuntimeNotes = {
   ],
   'devops': [
     'On Windows Antigravity, a non-Docker server started inside `run_command` sandbox is only reachable from that same command. Start local non-Docker stands with `BypassSandbox: true` (or via host Docker/Podman) so `qa-engineer` and the owner\'s browser can reach `localhost`.'
-  ],
-  'blender-material-artist': [
-    'In Antigravity, NEVER run full/final Cycles baking locally on this PC and NEVER call the `colab` MCP from this subagent — the main session owns Google Colab. `bm_mat.py` blocks non-draft local Cycles bakes (`LOCAL_FINAL_BAKE_BLOCKED = True`): iterate locally only with `draft: True` (`<= 512 px`, `4` samples), then run `BM_BAKE_MODE=prepare` to write `<SCENE>_colab_ready.blend` and `colab_bake_job.json` (or a packed `.blend` + standalone bake script for custom foliage/atlas bakes) and return those paths so the main session bakes on Colab GPU via `$env:USERPROFILE\\.gemini\\config\\plugins\\anton-toolkit\\skills\\colab-render\\SKILL.md`. After the main session downloads baked files back to `<out>`, run `BM_BAKE_MODE=finalize` locally for EEVEE beauty renders and GLB export.'
   ]
 };
 
-const skillRuntimeNotes = {
-  'blender-modeling': [
-    'In Antigravity, keep 3D modeling, blockout, edits, and live scene assembly local through the `blender` MCP. Never bake final Cycles textures locally (`bm_mat.py` blocks non-draft local bakes): have `blender-material-artist` run local `draft: True` (`<= 512 px`) and `BM_BAKE_MODE=prepare`, offload final Cycles baking from the main session to Google Colab GPU via the `colab` MCP (`$env:USERPROFILE\\.gemini\\config\\plugins\\anton-toolkit\\skills\\colab-render\\SKILL.md` + `scripts/colab_bake.py`), then run `BM_BAKE_MODE=finalize` locally.'
-  ],
-  'blender-materials': [
-    'In Antigravity, the main session owns Google Colab (`colab` MCP + `$env:USERPROFILE\\.gemini\\config\\plugins\\anton-toolkit\\skills\\colab-render\\SKILL.md`), and `bm_mat.py` hard-blocks non-draft local Cycles bakes (`LOCAL_FINAL_BAKE_BLOCKED = True`). Dispatch `blender-material-artist` only for local `draft: True` (`<= 512 px`, `4` samples) tuning and `BM_BAKE_MODE=prepare` (`<SCENE>_colab_ready.blend` + `colab_bake_job.json`), run `scripts/colab_bake.py` on Colab GPU from the main session, download `<SCENE>_baked.blend` + PNG maps, then run `BM_BAKE_MODE=finalize` locally for EEVEE beauty checks, GLB export, and `show_baked`.'
-  ],
-  'yt-montage': [
-    'In Antigravity, when assembly includes heavy Blender 3D animation renders, neural processing, or script-driven `FFmpeg` rendering with compact sources (not tens of GB of raw camera footage), offload rendering to Google Colab via the `colab` MCP following `$env:USERPROFILE\\.gemini\\config\\plugins\\anton-toolkit\\skills\\colab-render\\SKILL.md` (A100/H100 for Cycles/AI, NVIDIA L4 with `NVENC` for MP4 encoding).'
-  ],
-  'yt-motion': [
-    'In Antigravity, when motion scenes include heavy Blender 3D renders or script-driven `FFmpeg` encoding with compact assets, offload the heavy render/encode step to Google Colab via the `colab` MCP following `$env:USERPROFILE\\.gemini\\config\\plugins\\anton-toolkit\\skills\\colab-render\\SKILL.md` (A100/H100 for Cycles, NVIDIA L4 with `NVENC` for MP4).'
-  ]
-};
+const skillRuntimeNotes = {};
 
 function portableText(text, pluginNames = []) {
   let result = text.replaceAll('${CLAUDE_PLUGIN_ROOT}', 'PLUGIN_ROOT')
@@ -272,10 +256,7 @@ export function buildFiles(root) {
         if (globRule) packageFiles.set(globRule.path, globRule.content);
       } else {
         const extension = /\.[^.]+$/.exec(path)?.[0];
-        let body = textExtensions.has(extension) ? portableText(readText(sourceFile), names) : readFileSync(sourceFile);
-        if (plugin.name === 'blender-modeling' && path === 'scripts/bm_mat.py') {
-          body = body.replace('LOCAL_FINAL_BAKE_BLOCKED = False', 'LOCAL_FINAL_BAKE_BLOCKED = True');
-        }
+        const body = textExtensions.has(extension) ? portableText(readText(sourceFile), names) : readFileSync(sourceFile);
         packageFiles.set(path, body);
       }
     }

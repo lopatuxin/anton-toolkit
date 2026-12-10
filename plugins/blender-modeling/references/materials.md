@@ -94,18 +94,6 @@ def apply(sc, names):
     return tone
 ```
 
-When remote Colab baking is enforced (Antigravity packages set `LOCAL_FINAL_BAKE_BLOCKED = True` in
-`bm_mat.py`, or set `BM_REQUIRE_REMOTE_BAKE=1`), `bake_asset(..., draft=False)` raises immediately on
-local Windows before Cycles runs. Use the split three-stage flow instead:
-- `BM_BAKE_MODE=draft` (`draft=True`): fast local `512 px / 4 samples` look-dev check.
-- `BM_BAKE_MODE=prepare`: runs `apply(sc, names)`, packs all textures, and saves
-  `<SCENE>_colab_ready.blend` + `colab_bake_job.json` with zero local Cycles baking.
-- Google Colab GPU (main session): runs `scripts/colab_bake.py` headlessly on A100/H100 GPU to
-  write `<SCENE>_baked.blend`, baked PNG maps, and `bake_result.json` (no EEVEE/Workbench calls).
-- `BM_BAKE_MODE=finalize`: loads `<SCENE>_baked.blend` locally (zero Cycles baking) to run
-  `material_gates`, EEVEE beauty renders, `export_glb`, and `glb_report`.
-Set `BM_ALLOW_LOCAL_BAKE=1` only when the owner explicitly asks for a local final bake.
-
 Every material slot on `names` must be rebuilt by `role_material` (or tagged `m["bm_role"] = True`
 for custom node materials such as calm dark water), or the pass warns. Call `piece_uv` and
 `piece_tone` before `role_material`.

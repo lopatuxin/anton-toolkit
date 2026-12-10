@@ -655,7 +655,7 @@ def _configure_cycles_device(cs, device="auto"):
 
 
 # Flipped to True in Antigravity packages by scripts/build-antigravity.mjs (or set BM_REQUIRE_REMOTE_BAKE=1).
-LOCAL_FINAL_BAKE_BLOCKED = True
+LOCAL_FINAL_BAKE_BLOCKED = False
 
 
 def is_colab_env():

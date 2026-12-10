@@ -57,11 +57,9 @@ test('all eight Antigravity plugins contain native skills, agents, glob rules, h
   assert.match(colabRender, /h264_nvenc/);
 
   const materialArtist = output.get('antigravity/plugins/blender-modeling/agents/blender-material-artist.md');
-  assert.match(materialArtist, /colab-render/);
-  assert.match(materialArtist, /BM_BAKE_MODE=prepare/);
-  assert.match(materialArtist, /BM_BAKE_MODE=finalize/);
+  assert.doesNotMatch(materialArtist, /colab-render|LOCAL_FINAL_BAKE_BLOCKED/);
   const antigravityBmMat = output.get('antigravity/plugins/blender-modeling/scripts/bm_mat.py');
-  assert.match(antigravityBmMat, /LOCAL_FINAL_BAKE_BLOCKED = True/);
+  assert.match(antigravityBmMat, /LOCAL_FINAL_BAKE_BLOCKED = False/);
   assert.ok(output.get('antigravity/plugins/blender-modeling/scripts/colab_bake.py'));
   for (const path of [
     'antigravity/plugins/blender-modeling/skills/blender-modeling/SKILL.md',
@@ -69,7 +67,7 @@ test('all eight Antigravity plugins contain native skills, agents, glob rules, h
     'antigravity/plugins/youtube-toolkit/skills/yt-montage/SKILL.md',
     'antigravity/plugins/youtube-toolkit/skills/yt-motion/SKILL.md'
   ]) {
-    assert.match(output.get(path), /colab-render/, `Missing colab-render note in ${path}`);
+    assert.doesNotMatch(output.get(path), /colab-render/, `Unexpected mandatory colab-render note in ${path}`);
   }
 
   const taskBuild = output.get('antigravity/plugins/anton-toolkit/skills/task-build/SKILL.md');
