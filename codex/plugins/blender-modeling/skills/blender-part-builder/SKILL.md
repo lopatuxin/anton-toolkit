@@ -56,6 +56,12 @@ The helpers are documented in their docstrings in `PLUGIN_ROOT/scripts/`.
    Materials only by role through `M(role)` from dims.py, with the roles it defines — the look of a
    role is the director's materials step, not yours. A role you need that dims.py lacks (light end
    grain of log ends) goes into `questions`.
+5. Animated mechanical / cutaway assets: never fake a sculpted cast housing with flat extruded slabs
+   or stacked boxes merely to pass a single front profile check — build continuous revolved/sculpted
+   walls matching the 3/4 reference. Separate every independently moving part onto its real
+   kinematic pivot (individual planet gears on their own axes, curve-driven chain links, sliding
+   pistons and compressing plates) and verify non-zero clearance against stationary housings and
+   neighboring motors across full motion travel.
 
 The loop inside every step: one focused change to your file, rerun, read the numbers, locate the
 largest deviation on the compare and diff pictures, write it as a measurement ("lattice 0.3 m

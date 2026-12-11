@@ -185,6 +185,32 @@ pay the overhead of a multi-round hero build:
   `_lib/` geometry helpers and approved material presets, 1 camera-calibrated `blender-reviewer`
   pass fixing `high` blockers and genuine `medium` defects visible at the target viewing distance.
 
+### Video close-up / realistic render mode (direct Blender render)
+
+Game budgets (`512–1024 px` single-atlas bakes, merged static meshes, aggressive decimation) apply
+ONLY to real-time game exports. When building a close-up realistic 3D model for YouTube or video
+explainers (for example cutaway mechanisms, engines, transmissions, or «Как оно внутри»):
+
+- **Render animated clips directly in Blender (EEVEE or Cycles).** Do not merge hundreds of
+  close-up mechanical parts into one static mesh or bake them into one `1024 px` game-prop atlas
+  for a browser WebGL player. Keep live multi-layer Blender studio shaders (smooth machined steel,
+  satin cast aluminum, gear teeth, bronze, copper) on individual animated objects, and never pile
+  heavy coarse Noise/Voronoi bump onto smooth metal just to chase game normal-map variance gates.
+- **Require volumetric 3/4 + profile references.** Never model a cast housing from a single flat
+  orthographic side profile alone — flat profiles invite boxy slab extrusions that pass a 2D front
+  silhouette check while looking like square blocks in 3D. Every cast housing must be sculpted or
+  revolved to match the 3/4 reference.
+- **Kinematic pivots and collision clearance (blocking).** Record every moving sub-part's true
+  axis/curve and stroke in `brief.md` and `dims.py` (chain links moving along a closed curve, each
+  planetary/worm gear spinning on its own axis, sliding collars/pistons/clutch plates compressing).
+  Verify non-zero clearance across the full motion travel so rotating drums/disks never clip into
+  housings or adjacent motors, and render a 3–5 second motion preview clip for owner inspection
+  before full video assembly.
+- **Never ship through a failed gate.** A `passed: false` result on silhouette, mesh, clearance, or
+  material checks is a hard blocker — fix the model or obtain explicit owner sign-off on a measured
+  deviation before continuing. Never hide a missing mechanical animation behind a side-lit colored
+  point light wash.
+
 ## Phase 0 — reference and brief
 
 No reference, no model. Use what the owner gave; otherwise draw one through the session's

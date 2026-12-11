@@ -61,8 +61,12 @@ image. The helpers are documented in `${CLAUDE_PLUGIN_ROOT}/scripts/bm_mat.py`.
    and inspect the tight `beauty_closeup.png` crop alongside `beauty_3q.png`, `beauty_back.png`,
    `beauty_game.png`, `game_enlarged.png`, `matcompare_<view>.png`, and the baked `*_color.png`,
    `*_normal.png`, `*_orm.png` maps next to the reference. Flat normal relief or uniform roughness
-   fail `map_gates` automatically — fix the source relief/shader rather than weakening checks. Stop
-   as soon as all gates pass and close-up plus game renders hold.
+   fail `map_gates` automatically — fix the source relief/shader rather than weakening checks. For
+   close-up realistic video assets rendered directly in Blender, keep clean live studio node shaders
+   on the animated objects instead of forcing a single `1024 px` game-prop atlas or stacking heavy
+   plaster-like Noise/Voronoi bump onto smooth machined metal, and never bake static housing AO
+   (`ao_local=False`) onto rotating shafts or gears. Never report an asset ready while `result.json`
+   has `passed: false`. Stop as soon as all gates pass and close-up plus game renders hold.
 
 ## How much to try
 

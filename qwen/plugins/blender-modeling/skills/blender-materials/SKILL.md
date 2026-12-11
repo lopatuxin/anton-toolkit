@@ -80,6 +80,15 @@ colour tuning.
   glTF) on every closed opaque material (`bake_asset` sets this by default). Set
   `use_backface_culling = False` (`doubleSided: true`) ONLY on thin zero-thickness surfaces such as
   alpha-cutout foliage/grass cards or open cloth edges.
+- **Direct Blender video renders vs game GLB bakes.** When the target is realistic close-up video
+  rendering directly in Blender (EEVEE/Cycles, e.g. cutaway engineering explainers), keep live
+  layered Blender node materials directly on the individual animated objects — do NOT merge moving
+  parts into one static mesh, do NOT pack hundreds of close-up metal parts into a single `1024 px`
+  game atlas, and NEVER bake static world ambient occlusion (`ao_local=False`) from a stationary
+  housing onto rotating shafts or gears (baked housing shadows spin visibly with the shaft). Match
+  surface micro-roughness to real machined metal and satin cast aluminum references instead of
+  stacking heavy coarse Noise/Voronoi bump that turns metal into speckled plaster. Never ignore a
+  `passed: false` gate in `result.json` — fix the failing role or get explicit owner sign-off.
 - **The brief's MATERIALS** line names each role's look; where it does not, the reference decides.
 
 ## The agent

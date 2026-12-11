@@ -2,7 +2,7 @@
 
 A drawn scene sounds like what happens in it: the quill scratches while letters appear, paper rustles while a scroll unrolls, wooden rolls knock, a candle crackles under everything. The owner rejected a silent chronicler clip (2026-10-16: "где звук? … а не просто тишина"). The clip carries only these effects; the voice and the music stay the edit's.
 
-The plan block's `sound` line says what is heard on which cue. The scene worker builds it after the picture, in the same folder. Nobody on this pipeline can hear: every choice below is made and checked by measurement.
+The plan block's `sound` line says what is heard on which cue. The scene worker builds it after the picture, in the same folder. Prefer already-auditioned sounds from the channel's curated SFX library over fresh unverified downloads. When the client supports direct audio reading or playback, **listen to every candidate SFX before placing it** — never trust a webpage title or filename alone (unheard stock previews routinely contain car horns, power saws or shattering glass under mismatched names). Only in a text-only client with no audio perception, use the measurement checks below AND present raw candidate files to the owner for audition before final assembly.
 
 `<scripts>` below is this skill's `scripts` folder — the sibling of the `references` folder that holds this file.
 
@@ -10,7 +10,8 @@ The plan block's `sound` line says what is heard on which cue. The scene worker 
 
 Real recordings, not synthesis — a synthesized rustle cannot be judged without ears, a recording sounds right by itself.
 
-- Freesound, license CC0 only (monetization, no attribution). Search: `https://freesound.org/search/?q=<words>&f=license:%22Creative+Commons+0%22`; `curl` the result page and take the `/people/<user>/sounds/<id>/` links. The sound page holds a preview `https://cdn.freesound.org/previews/…-hq.mp3` that downloads without signing in; its page also shows the license — keep only `Creative Commons 0`.
+- **Channel curated SFX library first:** check `C:\projects\youtube-video\<channel>\sfx\` (and `C:\projects\youtube-video\channel\sfx\`) for previously auditioned, owner-approved effects before searching online. When adding a new verified sound to the library, record its source URL, license, and real heard acoustic description.
+- Freesound, license CC0 only (monetization, no attribution). Search: `https://freesound.org/search/?q=<words>&f=license:%22Creative+Commons+0%22`; `curl` the result page and take the `/people/<user>/sounds/<id>/` links. The sound page holds a preview `https://cdn.freesound.org/previews/…-hq.mp3` that downloads without signing in; its page also shows the license — keep only `Creative Commons 0`. Never download Mixkit or Freesound previews blindly by ID/title without listening (or owner audition).
 - Download into a new empty folder of your own, never into the scene's `assets\`; cut the pieces you use into `assets\sfx\src\` as 48 kHz stereo WAV, and write each source's Freesound id, title and author at the top of `sfx.mjs`.
 - The HyperFrames bundled library (`media-use/audio/assets/sfx`) is UI sounds — clicks, whooshes, chimes; it has no quill, paper or wood. Its online library needs a HeyGen sign-in the owner does not have.
 

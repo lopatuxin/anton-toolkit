@@ -45,16 +45,23 @@ What to find, every instance, each with the part id (or `whole`), where, and how
   the real thing tapers, wrong angles and counts (measure on the pictures: pixels to metres);
 - construction: a stack of boxes instead of the real build, toy-sized bevels, plates without
   thickness, boards without gaps, logs that do not overlap, repetition that reads as copy-paste;
-- joints: floating, sunk or intersecting parts, separate shapes visibly stabbed into a continuous
-  form instead of merged cleanly, flush faces flickering, loads resting on nothing;
+- joints and kinematics: floating, sunk or intersecting parts, separate shapes visibly stabbed into
+  a continuous form instead of merged cleanly, flush faces flickering, loads resting on nothing,
+  flat extruded slabs or boxy walls substituting for sculpted cast housings behind a flat front
+  silhouette, moving mechanical parts glued static or fused to the wrong axis (frozen chains, planet
+  gears unable to spin on their own axes, non-compressing clutches), or moving parts clipping into
+  housings/motors at rest or across their stroke;
 - materials and surface: materials built without `blender-materials` / missing `materials.py` (high
-  severity), missing or flat baked `normalTexture` / `map_gates` failure (high severity), uniform
-  flat roughness reading as plastic, blurry/stretched textures, flat 2D painting substituted for 3D
-  depth, monochrome single-tint colour that erases natural texture hue variety, missing crevice
-  depth or weathering, library texture whose relief or grain does not match the real surface, wrong
-  colour against the reference, wrong real-world scale of surface details (planks, stones, foliage,
-  weave), baked sharpness below `target_px_per_m`, shine or metal the real material lacks, glass or
-  openings with nothing behind them;
+  severity), ignored `passed: false` gates in `result.json` or major red silhouette overhangs in
+  `diff_<view>.png` (high severity), missing or flat baked `normalTexture` / `map_gates` failure
+  (high severity), speckled plaster/concrete procedural noise on smooth machined metal or gears
+  blurred by an under-sized single `1024 px` atlas (high severity), static housing shadows baked
+  onto rotating shafts (high severity), uniform flat roughness reading as plastic, blurry/stretched
+  textures, flat 2D painting substituted for 3D depth, monochrome single-tint colour that erases
+  natural texture hue variety, missing crevice depth or weathering, library texture whose relief or
+  grain does not match the real surface, wrong colour against the reference, wrong real-world scale
+  of surface details (planks, stones, foliage, weave), baked sharpness below `target_px_per_m`,
+  shine or metal the real material lacks, glass or openings with nothing behind them;
 - budget and game-readiness: triangle count over `BUDGET_TRIS` or out of line with the asset class
   and expected scene instance count (high severity when > 2× budget or a repeated modular asset
   inflates scene totals, medium when 1.2–2× over), over-segmented tiny details or un-decimated
