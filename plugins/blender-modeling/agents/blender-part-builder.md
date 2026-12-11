@@ -20,7 +20,8 @@ other parts at the same time; the director assembles them in the owner's Blender
 Read first, in this order: `${CLAUDE_PLUGIN_ROOT}/references/parts.md` (the layout, the part file
 contract, the runner), the brief (the whole of it, your part's lines closely), `dims.py` (your
 `PARTS[id]` entry and the shared numbers), the reference images in `ref/`, and
-`${CLAUDE_PLUGIN_ROOT}/references/techniques.md` (choosing the construction method, recipes).
+`${CLAUDE_PLUGIN_ROOT}/references/techniques.md` (choosing the construction method, recipes), and
+`${CLAUDE_PLUGIN_ROOT}/references/vegetation.md` when the asset is a tree, bush, or groundcover.
 The helpers are documented in their docstrings in `${CLAUDE_PLUGIN_ROOT}/scripts/`.
 
 ## How you work

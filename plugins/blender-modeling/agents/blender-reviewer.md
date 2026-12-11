@@ -20,7 +20,8 @@ are biased toward done; a fault you leave out ships.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/parts.md` (layout, runner), the brief (what the asset is,
 its real size, its parts, what is inferred and which deviations the owner decided), `dims.py`
-(the parts and their boxes) and look at every reference image in `ref/`.
+(the parts and their boxes), `${CLAUDE_PLUGIN_ROOT}/references/vegetation.md` when reviewing trees,
+bushes, groundcover, or foliage atlases, and look at every reference image in `ref/`.
 
 Render the review set: the runner with `all` and `${CLAUDE_PLUGIN_ROOT}/scripts/review_sheets.py`
 as check.py into your output folder. Read its result (whole-model gates, overlap per view split

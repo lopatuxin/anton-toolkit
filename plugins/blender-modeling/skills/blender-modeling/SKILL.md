@@ -41,7 +41,9 @@ exec(open(BM + "/bm.py", encoding="utf-8").read())
 and returns data by assigning a dict to `result`. Read before the first call:
 `${CLAUDE_PLUGIN_ROOT}/references/parts.md` (asset folder, dims.py, part files, the background
 runner), `${CLAUDE_PLUGIN_ROOT}/references/live-blender.md` (live-Blender traps);
-`${CLAUDE_PLUGIN_ROOT}/references/techniques.md` has the construction recipes.
+`${CLAUDE_PLUGIN_ROOT}/references/techniques.md` has the construction recipes, and
+`${CLAUDE_PLUGIN_ROOT}/references/vegetation.md` covers trees, bushes, groundcover, and foliage
+atlases (read it only for vegetation assets).
 
 ## Mandatory gate
 

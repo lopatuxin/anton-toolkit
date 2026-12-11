@@ -20,7 +20,8 @@ The form is finished; you do not change geometry.
 
 Read first: `${CLAUDE_PLUGIN_ROOT}/references/materials.md` (multi-layer node workflow, baking,
 texture fit evaluation, checks, traps), `${CLAUDE_PLUGIN_ROOT}/references/parts.md` (the asset
-folder and runner), the brief's `MATERIALS` and `TARGET` lines, `dims.py`, and every reference
+folder and runner), `${CLAUDE_PLUGIN_ROOT}/references/vegetation.md` when authoring tree bark or
+foliage atlases, the brief's `MATERIALS` and `TARGET` lines, `dims.py`, and every reference
 image. The helpers are documented in `${CLAUDE_PLUGIN_ROOT}/scripts/bm_mat.py`.
 
 ## How you work

@@ -19,7 +19,8 @@ and a game engine cannot run those live nodes at runtime: glTF carries baked ima
 `normal`, `metallicRoughness`, `occlusion`). So materials are built with full multi-layer Blender
 node graphs and baked into crisp texture sets the engine renders identically. Read
 `${CLAUDE_PLUGIN_ROOT}/references/materials.md` and `${CLAUDE_PLUGIN_ROOT}/references/parts.md`
-before starting.
+before starting; for trees, bushes, groundcover, or foliage atlases, also read
+`${CLAUDE_PLUGIN_ROOT}/references/vegetation.md`.
 
 ## Mandatory gate
 
