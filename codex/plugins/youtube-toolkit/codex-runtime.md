@@ -14,23 +14,23 @@ The role table below is the owner's explicit Codex model allocation. Use it for 
 
 | Role | model | reasoning_effort |
 |---|---|---|
-| anton-toolkit:java-dev | gpt-6.1-sol | high |
-| anton-toolkit:kotlin-dev | gpt-6.1-sol | high |
-| anton-toolkit:python-dev | gpt-6.1-sol | high |
-| anton-toolkit:go-dev | gpt-6.1-sol | high |
-| anton-toolkit:rust-dev | gpt-6.1-sol | high |
-| anton-toolkit:frontend-dev | gpt-6.1-sol | high |
-| anton-toolkit:devops | gpt-6.1-sol | high |
-| anton-toolkit:qa-engineer | gpt-6.1-sol | medium |
-| anton-toolkit:test-writer | gpt-6.1-sol | medium |
-| anton-toolkit:code-reviewer | gpt-6-astra | medium |
-| anton-toolkit:mr-spec-reviewer | gpt-6-astra | xhigh |
+| anton-toolkit:java-dev | gpt-6.3-astra | high |
+| anton-toolkit:kotlin-dev | gpt-6.3-astra | high |
+| anton-toolkit:python-dev | gpt-6.3-astra | high |
+| anton-toolkit:go-dev | gpt-6.3-astra | high |
+| anton-toolkit:rust-dev | gpt-6.3-astra | high |
+| anton-toolkit:frontend-dev | gpt-6.3-astra | high |
+| anton-toolkit:devops | gpt-6.3-astra | high |
+| anton-toolkit:qa-engineer | gpt-6.3-astra | medium |
+| anton-toolkit:test-writer | gpt-6.3-astra | medium |
+| anton-toolkit:code-reviewer | gpt-6.3-astra | medium |
+| anton-toolkit:mr-spec-reviewer | gpt-6.3-astra | xhigh |
 
 task-build and feature-planner run in the main session on the user's selected model and reasoning effort. The table does not add test-writer or mr-spec-reviewer to task-build: their existing invocation conditions remain unchanged.
 
 For a listed role, call collaboration.spawn_agent with explicit `model`, `reasoning_effort`, and `fork_turns="none"`. Full-history forks cannot override models. Include the absolute role SKILL.md path, task, repository/module and plan paths, constraints, necessary previous-stage results and relevant user instructions, since no conversation history is inherited. Keep the allocation for follow-up work. If the model or override is unavailable, report it before substituting.
 
-Correct: dispatch kotlin-dev with model="gpt-6.1-sol", reasoning_effort="high", fork_turns="none", and a self-contained message. Incorrect: omit the model or combine an override with fork_turns="all".
+Correct: dispatch kotlin-dev with the exact model and reasoning_effort from its row, fork_turns="none", and a self-contained message. Incorrect: omit the model or combine an override with fork_turns="all".
 
 Read each role's generated launch requirements before dispatch. Its source preloaded skills and tool restrictions are preserved there as instructions. Load the listed convention skills explicitly; Codex does not preload Claude agent frontmatter. Read-only roles remain read-only, except that a completed reviewer may record the review mark.
 

@@ -11,7 +11,7 @@ Read PLUGIN_ROOT/codex-runtime.md before using this procedure. Shared source liv
 
 ## Role launch requirements
 
-Dispatch anton-toolkit:code-reviewer with model="gpt-6-astra", reasoning_effort="medium", fork_turns="none".
+Dispatch anton-toolkit:code-reviewer with model="gpt-6.3-astra", reasoning_effort="medium", fork_turns="none".
 Before working, read these skills explicitly: PLUGIN_ROOT/skills/karpathy-principles/SKILL.md.
 Source role tool allowlist (map to available native equivalents): ["Read","Glob","Grep","Bash"].
 

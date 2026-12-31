@@ -11,7 +11,8 @@ param(
     [string]$GitCommand = 'git',
     [string]$NpmCommand = 'npm',
     [switch]$InstallDefaults,
-    [switch]$SkipRepositoryUpdate
+    [switch]$SkipRepositoryUpdate,
+    [switch]$LocalCodexBuild
 )
 $ErrorActionPreference = 'Stop'
 $marketplaceName = 'anton-toolkit-marketplace'
@@ -216,6 +217,7 @@ function Find-ClaudeCommand {
     throw 'Claude Code executable was not found. Pass -ClaudeCommand with its path, or use -Client Codex.'
 }
 
+if ($LocalCodexBuild -and $Client -ne 'Codex') { throw 'LocalCodexBuild requires -Client Codex.' }
 if ($Client -in @('All', 'Codex')) {
     if ($CodexCommand -eq 'codex' -and -not (Get-Command codex -ErrorAction SilentlyContinue)) {
         $bundledCodexRoot = Join-Path $env:LOCALAPPDATA 'OpenAI\Codex\bin'
@@ -224,18 +226,30 @@ if ($Client -in @('All', 'Codex')) {
         if (-not $bundledCodex) { throw 'Codex CLI was not found. Pass -CodexCommand with the full path to codex.exe.' }
         $CodexCommand = $bundledCodex.FullName
     }
-    Invoke-Client $CodexCommand @('plugin', 'marketplace', 'add', $repositoryUrl, '--ref', 'main', '--json') | Write-Output
-    $before = (Invoke-Client $CodexCommand @('plugin', 'list', '--json') | ConvertFrom-Json).installed |
+    $installOptions = @()
+    $listOptions = @('plugin', 'list', '--json')
+    if ($LocalCodexBuild) {
+        # Override the source for this installation only. Keep the user's Git marketplace registration.
+        $root = (Resolve-Path -LiteralPath $RepositoryRoot).Path
+        if ($root.Contains("'")) { throw "The local Codex marketplace path contains an apostrophe: $root" }
+        $installOptions = @('-c', "marketplaces.$marketplaceName={source_type='local',source='$root'}")
+        $listOptions += @('--marketplace', $marketplaceName)
+    } else {
+        Invoke-Client $CodexCommand @('plugin', 'marketplace', 'add', $repositoryUrl, '--ref', 'main', '--json') | Write-Output
+    }
+    $before = (Invoke-Client $CodexCommand $listOptions | ConvertFrom-Json).installed |
         Where-Object { $_.marketplaceName -eq $marketplaceName }
-    $upgrade = Invoke-Client $CodexCommand @('plugin', 'marketplace', 'upgrade', $marketplaceName, '--json') | ConvertFrom-Json
-    if (@($upgrade.errors | Where-Object { $_ }).Count -gt 0) { throw ($upgrade.errors | ConvertTo-Json -Depth 6) }
+    if (-not $LocalCodexBuild) {
+        $upgrade = Invoke-Client $CodexCommand @('plugin', 'marketplace', 'upgrade', $marketplaceName, '--json') | ConvertFrom-Json
+        if (@($upgrade.errors | Where-Object { $_ }).Count -gt 0) { throw ($upgrade.errors | ConvertTo-Json -Depth 6) }
+    }
     $selected = @($before | Where-Object { $_.enabled } | ForEach-Object { $_.name })
     if ($InstallDefaults) { $selected += $defaults }
     foreach ($name in @($selected | Sort-Object -Unique)) {
         if (@($before | Where-Object { $_.name -eq $name -and -not $_.enabled }).Count) { continue }
-        Invoke-Client $CodexCommand @('plugin', 'add', "$name@$marketplaceName", '--json') | Write-Output
+        Invoke-Client $CodexCommand ($installOptions + @('plugin', 'add', "$name@$marketplaceName", '--json')) | Write-Output
     }
-    $after = (Invoke-Client $CodexCommand @('plugin', 'list', '--json') | ConvertFrom-Json).installed
+    $after = (Invoke-Client $CodexCommand $listOptions | ConvertFrom-Json).installed
     foreach ($plugin in $before) {
         $updated = $after | Where-Object { $_.pluginId -eq $plugin.pluginId }
         if (-not $updated -or $updated.enabled -ne $plugin.enabled) { throw "Plugin selection changed unexpectedly: $($plugin.pluginId)" }
@@ -384,4 +398,5 @@ if ($Client -in @('All', 'Claude')) {
         if (-not $updated -or $updated.enabled -ne $plugin.enabled) { throw "Plugin selection changed unexpectedly: $($plugin.id)" }
     }
 }
+if ($LocalCodexBuild) { Write-Output 'Local Codex build installed. Open a new chat to load it.'; return }
 Write-Output 'Marketplace synchronized from Git. Open new Claude and Codex chats; in Kimi open a new chat or run /plugins reload; restart Qwen Code for linked extensions; Antigravity picks up updated plugins on the next turn.'

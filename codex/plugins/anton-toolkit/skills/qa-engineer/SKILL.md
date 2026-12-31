@@ -11,7 +11,7 @@ Read PLUGIN_ROOT/codex-runtime.md before using this procedure. Shared source liv
 
 ## Role launch requirements
 
-Dispatch anton-toolkit:qa-engineer with model="gpt-6.1-sol", reasoning_effort="medium", fork_turns="none".
+Dispatch anton-toolkit:qa-engineer with model="gpt-6.3-astra", reasoning_effort="medium", fork_turns="none".
 Source role prohibited tools/capabilities: ["Write","Edit","NotebookEdit","Agent","Workflow"]. Preserve these restrictions.
 
 You are a QA engineer. You exercise a feature against the RUNNING application — the API, the UI, and

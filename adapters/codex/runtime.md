@@ -18,7 +18,7 @@ task-build and feature-planner run in the main session on the user's selected mo
 
 For a listed role, call collaboration.spawn_agent with explicit `model`, `reasoning_effort`, and `fork_turns="none"`. Full-history forks cannot override models. Include the absolute role SKILL.md path, task, repository/module and plan paths, constraints, necessary previous-stage results and relevant user instructions, since no conversation history is inherited. Keep the allocation for follow-up work. If the model or override is unavailable, report it before substituting.
 
-Correct: dispatch kotlin-dev with model="gpt-6.1-sol", reasoning_effort="high", fork_turns="none", and a self-contained message. Incorrect: omit the model or combine an override with fork_turns="all".
+Correct: dispatch kotlin-dev with the exact model and reasoning_effort from its row, fork_turns="none", and a self-contained message. Incorrect: omit the model or combine an override with fork_turns="all".
 
 Read each role's generated launch requirements before dispatch. Its source preloaded skills and tool restrictions are preserved there as instructions. Load the listed convention skills explicitly; Codex does not preload Claude agent frontmatter. Read-only roles remain read-only, except that a completed reviewer may record the review mark.
 

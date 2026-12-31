@@ -115,7 +115,7 @@ export function buildFiles(root) {
   }
   for (const [role, settings] of Object.entries(models)) {
     if (!knownAgents.has(role)) throw new Error(`Model override points to missing agent: ${role}`);
-    if (!['gpt-6.1-sol', 'gpt-6-astra'].includes(settings.model) || !['medium', 'high', 'xhigh'].includes(settings.reasoning_effort)) {
+    if (!['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.3-astra'].includes(settings.model) || !['medium', 'high', 'xhigh'].includes(settings.reasoning_effort)) {
       throw new Error(`Invalid model allocation: ${role}`);
     }
   }

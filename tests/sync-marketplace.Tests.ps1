@@ -19,7 +19,8 @@ function Mock-Codex {
         return 'marketplace root does not contain a supported manifest'
     }
     switch -Wildcard ($command) {
-        'plugin list --json' { return (@{installed=$codexEntries} | ConvertTo-Json -Depth 5 -Compress) }
+        '-c marketplaces.anton-toolkit-marketplace=* plugin add *@anton-toolkit-marketplace --json' { return '{}' }
+        'plugin list --json*' { return (@{installed=$codexEntries} | ConvertTo-Json -Depth 5 -Compress) }
         'plugin marketplace list --json' { return (@{marketplaces=@(@{name='anton-toolkit-marketplace';root='C:\projects\obsidian\.codex-sync\marketplace'})} | ConvertTo-Json -Depth 5 -Compress) }
         'plugin marketplace upgrade *' { return '{"upgradedRoots":["git-marketplace"]}' }
         'plugin marketplace remove *' { return '{}' }
@@ -53,6 +54,14 @@ try {
     if (@($events | Where-Object { $_ -match 'codex plugin add ' }).Count -ne 1) { throw 'Unrequested Codex plugins were installed' }
     if (@($events | Where-Object { $_ -match 'claude plugin update ' }).Count -ne 2) { throw 'Existing Claude plugins were not refreshed' }
     if (@($events | Where-Object { $_ -match 'claude plugin (install|enable|disable) ' }).Count) { throw 'Claude selection changed' }
+    $global:marketplaceSyncEvents.Clear()
+    & (Join-Path $PSScriptRoot '..\scripts\sync-marketplace.ps1') -Client Codex -LocalCodexBuild -CodexCommand Mock-Codex | Out-Null
+    $events = $global:marketplaceSyncEvents.ToArray()
+    $installs = @($events | Where-Object { $_ -match ' plugin add ' })
+    if ($installs.Count -ne 1 -or $installs[0] -notlike "codex -c marketplaces.anton-toolkit-marketplace={source_type='local',source='*'} plugin add anton-toolkit@anton-toolkit-marketplace --json") {
+        throw 'The local install must only target enabled plugins from this checkout.'
+    }
+    if ($events -match 'plugin marketplace (add|upgrade|remove)') { throw 'Local sync changed the configured Git marketplace.' }
     Write-Output 'Sync migration and plugin selection checks passed.'
 } finally {
     Remove-Variable -Name marketplaceSyncEvents,marketplaceCodexSourceReady -Scope Global

@@ -11,7 +11,7 @@ Read PLUGIN_ROOT/codex-runtime.md before using this procedure. Shared source liv
 
 ## Role launch requirements
 
-Dispatch anton-toolkit:go-dev with model="gpt-6.1-sol", reasoning_effort="high", fork_turns="none".
+Dispatch anton-toolkit:go-dev with model="gpt-6.3-astra", reasoning_effort="high", fork_turns="none".
 Before working, read these skills explicitly: PLUGIN_ROOT/skills/go-conventions/SKILL.md, PLUGIN_ROOT/skills/karpathy-principles/SKILL.md.
 Source role prohibited tools/capabilities: ["Agent","Workflow"]. Preserve these restrictions.
 
