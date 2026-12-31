@@ -44,9 +44,13 @@ try {
     $lockedPlugin = Join-Path $pluginsDir 'youtube-toolkit'
     $staleFile = Join-Path $lockedPlugin 'obsolete-stale-file.txt'
     [IO.File]::WriteAllText($staleFile, 'stale', $utf8)
-    $lockProc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep -Seconds 30') -WorkingDirectory $lockedPlugin -WindowStyle Hidden -PassThru
+    $windowsLock = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+    $lockProc = $null
+    if ($windowsLock) {
+        $lockProc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep -Seconds 30') -WorkingDirectory $lockedPlugin -WindowStyle Hidden -PassThru
+    }
     try {
-        Start-Sleep -Milliseconds 300
+        if ($windowsLock) { Start-Sleep -Milliseconds 300 }
         $lockedOut = (& $syncScript -Client Antigravity -AntigravityHome $homeDir -SkipRepositoryUpdate | Out-String)
         if (-not (Test-Path -LiteralPath (Join-Path $lockedPlugin 'plugin.json'))) {
             throw 'Locked plugin lost plugin.json during re-sync'
@@ -54,12 +58,12 @@ try {
         if (Test-Path -LiteralPath $staleFile) {
             throw 'Stale file inside locked plugin should have been removed during in-place sync'
         }
-        if ($lockedOut -notmatch 'youtube-toolkit: updated in place') {
+        if ($windowsLock -and $lockedOut -notmatch 'youtube-toolkit: updated in place') {
             throw "Expected in-place update message for locked plugin, got: $lockedOut"
         }
     } finally {
         if ($lockProc -and -not $lockProc.HasExited) { Stop-Process -Id $lockProc.Id -Force -ErrorAction SilentlyContinue }
-        Start-Sleep -Milliseconds 200
+        if ($windowsLock) { Start-Sleep -Milliseconds 200 }
     }
 
     # Project-scoped sync: -PluginNames + -BackupRoot installs only requested plugins into <project>\.agents\plugins

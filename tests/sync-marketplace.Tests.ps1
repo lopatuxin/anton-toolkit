@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $global:marketplaceSyncEvents = New-Object System.Collections.Generic.List[string]
 $global:marketplaceCodexSourceReady = $false
+$originalUserProfile = $env:USERPROFILE
 $codexEntries = @(
     @{ pluginId='anton-toolkit@anton-toolkit-marketplace'; name='anton-toolkit'; marketplaceName='anton-toolkit-marketplace'; enabled=$true },
     @{ pluginId='plugin-builder@anton-toolkit-marketplace'; name='plugin-builder'; marketplaceName='anton-toolkit-marketplace'; enabled=$false }
@@ -55,6 +56,8 @@ try {
     if (@($events | Where-Object { $_ -match 'claude plugin update ' }).Count -ne 2) { throw 'Existing Claude plugins were not refreshed' }
     if (@($events | Where-Object { $_ -match 'claude plugin (install|enable|disable) ' }).Count) { throw 'Claude selection changed' }
     $global:marketplaceSyncEvents.Clear()
+    # A Codex-only run must also work on hosts without the Windows profile variable.
+    $env:USERPROFILE = $null
     & (Join-Path $PSScriptRoot '..\scripts\sync-marketplace.ps1') -Client Codex -LocalCodexBuild -CodexCommand Mock-Codex | Out-Null
     $events = $global:marketplaceSyncEvents.ToArray()
     $installs = @($events | Where-Object { $_ -match ' plugin add ' })
@@ -64,5 +67,6 @@ try {
     if ($events -match 'plugin marketplace (add|upgrade|remove)') { throw 'Local sync changed the configured Git marketplace.' }
     Write-Output 'Sync migration and plugin selection checks passed.'
 } finally {
+    $env:USERPROFILE = $originalUserProfile
     Remove-Variable -Name marketplaceSyncEvents,marketplaceCodexSourceReady -Scope Global
 }

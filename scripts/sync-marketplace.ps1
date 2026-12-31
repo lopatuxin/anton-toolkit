@@ -5,7 +5,7 @@ param(
     [string]$QwenCommand,
     [string]$RepositoryRoot = (Join-Path $PSScriptRoot '..'),
     [string[]]$KimiHomes = @(),
-    [string]$AntigravityHome = (Join-Path $env:USERPROFILE '.gemini\config'),
+    [string]$AntigravityHome = (Join-Path $HOME '.gemini\config'),
     [string]$BackupRoot,
     [string[]]$PluginNames = @(),
     [string]$GitCommand = 'git',
